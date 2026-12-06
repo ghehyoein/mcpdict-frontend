@@ -15,6 +15,7 @@
     "@vearvip/hanzi-utils": "^1.0.8",
     "ahooks": "^3.8.1",
     "antd": "^5.29.1",
+    "chinese-conv": "4.1.0",
     "dayjs": "^1.11.12",
     "less": "^4.2.1",
     "nprogress": "^0.2.0",

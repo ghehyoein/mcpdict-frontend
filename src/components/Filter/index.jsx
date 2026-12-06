@@ -9,8 +9,8 @@ import CiDianSVG from "./svgs/cidian.svg?react";
 import ZhuShiSVG from "./svgs/zhushi.svg?react";
 import DuYinSVG from "./svgs/duyin.svg?react";
 
-import { Select, Form, Radio, Button, Flex } from "antd";
-import { TreeSelect } from "antd";
+import { Form, Radio, Flex } from "antd";
+import LanguagePicker from "./LanguagePicker";
 import useStore from "@/store";
 import { useRef } from "react";
 import { clearPageCache } from "../../utils";
@@ -83,7 +83,7 @@ export const Filter = React.forwardRef(
 
     const [form] = Form.useForm();
     const filterMode = Form.useWatch("filterMode", form);
-    const { store, setStore } = useStore();
+    const { store } = useStore();
 
     useImperativeHandle(ref, () => {
       // 需要将暴露的接口返回出去
@@ -199,62 +199,16 @@ export const Filter = React.forwardRef(
             buttonStyle="solid"
           />
         </Form.Item>
-        <Form.Item name="dialectName" hidden={filterMode !== "lang"}>
-          <Select
-            showSearch
-            allowClear
-            placeholder="请选择语言（单选）"
-            options={(store?.dialectNames ?? []).map((name) => {
-              return {
-                label: name,
-                value: name,
-              };
-            })}
-          />
-        </Form.Item>
-        <Form.Item name="dialectCustoms" hidden={filterMode !== "custom"}>
-          <Select
-            showSearch
-            allowClear
-            placeholder="请自选语言（多选）"
-            mode="multiple"
-            options={(store?.dialectNames ?? []).map((name) => {
-              return {
-                label: name,
-                value: name,
-              };
-            })}
-          />
-        </Form.Item>
-        <Form.Item name="dialectArea" hidden={filterMode !== "area"}>
-          <TreeSelect
-            showSearch
-            style={{ width: "100%" }}
-            placeholder="请选择语言分区"
-            // dropdownStyle={{ maxHeight: 400, overflow: 'auto' }}
-            allowClear 
-            treeDefaultExpandAll={false}
-            treeDefaultExpandedKeys={[form.getFieldsValue().dialectArea]}
-            treeData={store?.dialectCateTree ?? []}
-          />
-        </Form.Item>
-        <Form.Item name="dialectDistrict" hidden={filterMode !== "district"}>
-          <TreeSelect
-            showSearch
-            style={{ width: "100%" }}
-            placeholder="请选择行政区"
-            // dropdownStyle={{ maxHeight: 400, overflow: 'auto' }}
-            allowClear
-            treeDefaultExpandAll
-            treeData={(store?.dialectDistrictTree ?? []).map((item) => {
-              const { value, title, dialects } = item;
-              return {
-                value,
-                title: title + `(${dialects.length})`,
-              };
-            })}
-          />
-        </Form.Item>
+        {Object.entries({
+          lang: "dialectName",
+          custom: "dialectCustoms",
+          area: "dialectArea",
+          district: "dialectDistrict",
+        }).map(([mode, field]) => (
+          <Form.Item key={mode} name={field} hidden={filterMode !== mode}>
+            <LanguagePicker mode={mode} store={store} />
+          </Form.Item>
+        ))}
       </Form>
     );
   }
