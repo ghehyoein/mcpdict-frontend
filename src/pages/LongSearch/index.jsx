@@ -11,7 +11,7 @@ import { queryChars, queryLongString } from '../../services';
 import { copy, delay, formatSearchData, generateColorOrGradient, getBackgroundColorByName, groupVariants, parseSplitStr, splitStringInto2DArray } from '../../utils';
 import Char from './components/Char';
 import Dialog from '../../components/Dialog';
-import { getLocalFilterData, setLocalFilterData, showFilterDialog } from '../../components/Filter';
+import { getLocalFilterData, setLocalFilterData, Filter } from '../../components/Filter';
 import { SettingOutlined } from '@ant-design/icons';
 import { getLocalPageSettingData } from '../Setting';
 import { JianCheng, ShengDiao } from '../../utils/constant';
@@ -46,28 +46,16 @@ const LongSearch = (props) => {
     setOriginTextAreaValue(value)
   }
 
-  const handleClickSetting = () => {
-    filterData.filterMode = 'lang'
-    showFilterDialog({
-      tmpMode: true,
-      hiddenQueryType: true,
-      tmpFilterData: filterData,
-      onOk(filterData) {
-        setFilterData({
-          ...filterData
-        })
-
-        const localFilterData = getLocalFilterData()
-        localFilterData.dialectName = filterData.dialectName
-        // console.log('localFilterData', filterData)
-        setLocalFilterData(localFilterData)
-        handleSearch(filterData)
-        showDialectNameTag(filterData.dialectName)
-      },
-      onClose() {
-        // setLocalFilterData()
-      }
-    })
+  const [pickerOpen, setPickerOpen] = useState(false);
+  function changeFilter(next) {
+    setFilterData(next);
+    const saved = getLocalFilterData();
+    setLocalFilterData({
+      ...saved, dialectName: next.dialectName, longVisibility: next.longVisibility,
+      pickerOptions: { ...saved.pickerOptions, long: next.pickerOptions?.long },
+      pointSelections: { lang: saved.dialectName ? [saved.dialectName] : [], ...saved.pointSelections }
+    });
+    showDialectNameTag(next.dialectName);
   }
 
   function genCharVariantInfos(charGroupList = []) {
@@ -92,13 +80,14 @@ const LongSearch = (props) => {
     }));
   }
   const handleSearch = async (filterData) => {
+    setPickerOpen(false)
     setCharVariantsInfos(undefined)
     twoDimensionalCharListRef.current = []
     await delay(100)
     if (!filterData?.dialectName) {
       // message.warning('请点击⚙设置按钮选择语言')
       message.warning('请选择语言')
-      handleClickSetting()
+      setPickerOpen(true)
       return
     }
     NProgress.start();
@@ -190,10 +179,10 @@ const LongSearch = (props) => {
   }
 
   function showDialectNameTag(dialectName) {
+    clearDialectNameTag()
     if (!dialectName) {
       return
     }
-    clearDialectNameTag()
     const backgroundColor = generateColorOrGradient(getBackgroundColorByName(dialectName, store.dialectInfos))
     // console.log('backgroundColor', backgroundColor)
     // 创建 <style> 标签并设置其内容
@@ -275,9 +264,9 @@ const LongSearch = (props) => {
           }}
           onChange={handleTextareaChange} />
         <div className={styles.btn_box}>
-          <div className={styles.setting_btn} onClick={() => handleClickSetting()}>
-            <SettingOutlined />
-          </div>
+          <Filter open={pickerOpen} setOpen={setPickerOpen} value={filterData}
+            single hiddenQueryType triggerClassName={styles.setting_btn}
+            onChange={changeFilter} onSearch={() => handleSearch(filterData)} />
           <br />
           <button className={styles.search_btn} onClick={() => handleSearch(filterData)}>搜索</button>
         </div>

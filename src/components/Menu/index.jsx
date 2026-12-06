@@ -40,6 +40,7 @@ const Menu = (props) => {
   const isMobile = useMobile();
   const [searchParams] = useSearchParams();
   const location = useLocation(); 
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [openSearchPopover, setOpenSearchPopover] = useState(false);
   const [openMapPopover, setOpenMapPopover] = useState(false);
 
@@ -55,6 +56,7 @@ const Menu = (props) => {
 
   // 监听路由变化，控制 Popover 开关
   useEffect(() => {
+    setPickerOpen(false);
     if (location.pathname === '/search') {
       setOpenSearchPopover(true);
       setOpenMapPopover(false);
@@ -83,9 +85,9 @@ const Menu = (props) => {
             placement="bottomRight"
             title={false}
             open={openSearchPopover}
-            onOpenChange={setOpenSearchPopover}
+            onOpenChange={open => { if (!pickerOpen) setOpenSearchPopover(open); }}
             content={
-              <SearchInput
+              <SearchInput onPickerOpenChange={setPickerOpen}
                 defaultValue={searchParams.get("q") || ""}
                 onSearch={(...args) => {
                   eventBus.emit('SEARCH_EVENT', ...args)
@@ -105,13 +107,13 @@ const Menu = (props) => {
             placement="bottomRight"
             title={false}
             open={openMapPopover}
-            onOpenChange={setOpenMapPopover}
+            onOpenChange={open => { if (!pickerOpen) setOpenMapPopover(open); }}
             // fresh
             content={
               <div style={{
                 width: '80vw',
               }}>
-                <MapFilter
+                <MapFilter onPickerOpenChange={setPickerOpen}
                 defaultValue={searchParams.get('q')}
                 onSearchResultChange={(...args) => {
                   eventBus.emit('MAP_SEARCH_EVENT', ...args)

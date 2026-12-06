@@ -52,6 +52,7 @@ export const getLocalPageSettingData = () => {
     }
   }
 
+  pageSettingData.pickerPalette ??= pageSettingData.partitionMode
   return pageSettingData
 }
 
@@ -79,11 +80,14 @@ export default () => {
 
   const handleFinish = (values) => {
     // console.log('Success:', values);
+    const previousPartition = getLocalPageSettingData().partitionMode
     setLocalPageSettingData(values)
     // 缓存完页面设置之后，清空筛选条件
     const filterData = getLocalFilterData()
-    filterData.dialectArea = undefined
-    setLocalFilterData(filterData)
+    if (previousPartition !== values.partitionMode) {
+      filterData.dialectArea = undefined
+      setLocalFilterData(filterData)
+    }
     // 重新设置分区的treeData 
     const dialectCateTree = transformDialectInfosToTree(store.dialectInfos)
     // console.log('dialectCateTree', dialectCateTree);
@@ -148,6 +152,12 @@ export default () => {
               // }
             ]}
           />
+        </Form.Item>
+        <Form.Item label="语言点选择器配色" name="pickerPalette">
+          <Radio.Group optionType="button" options={[
+            { label: '地图集配色', value: DiTuJiErFenQv },
+            { label: '音典配色', value: YinDianFenQv }
+          ]} />
         </Form.Item>
         <Form.Item
           label="调类样式"

@@ -1,17 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Input, Popover } from 'antd';
 import styles from "./index.module.less";
-import { SettingOutlined } from '@ant-design/icons';
-import { usePad } from '../../utils/hooks';
-import { Button, ConfigProvider, Flex, Popover, Segmented } from 'antd';
-
-import { Select, Form } from 'antd';
-import useStore from '@/store';
-import { setLocalFilterData, showFilterDialog } from '../Filter';
-import { useSize } from 'ahooks';
-import { useRef } from 'react';
+import { Filter, getLocalFilterData, setLocalFilterData } from '../Filter';
 import HistoryRecord, { addHisotryRecordList } from '../HistoryRecord';
-import { Input } from 'antd';
-
 
 /**
  * 搜索输入组件，用于处理用户搜索输入和设置对话框。
@@ -24,27 +15,17 @@ import { Input } from 'antd';
 const SearchInput = (props) => {
   const [value, setValue] = useState('');
   const [popoverOpen, setPopoverOpen] = useState(false);
-  const [form] = Form.useForm();
-  const { store, setStore } = useStore()
-
   const inputContainerRef = useRef(null);
-  const isPad = usePad();
-
-  /**
-   * 显示设置对话框。
-   */
-  const handleShowSettingDialog = () => {
-    showFilterDialog({
-      onOk(filterData) {
-        // console.log('filterData----',filterData)
-        props.onSearch && props.onSearch(value, true)
-      },
-      onClose() {
-        // setLocalFilterData()
-      }
-    })
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [filter, setFilter] = useState(getLocalFilterData);
+  const changePickerOpen = (open) => {
+    if (open) {
+      setFilter(getLocalFilterData());
+      setPopoverOpen(false);
+    }
+    setPickerOpen(open);
+    props.onPickerOpenChange?.(open);
   };
-
   const handleHistoryChange = (historyValue) => {
     setValue(historyValue);
     setPopoverOpen(false);
@@ -52,6 +33,7 @@ const SearchInput = (props) => {
   }
 
   const handleSearch = (value) => {
+    changePickerOpen(false);
     props.onSearch && props.onSearch(value);
     setPopoverOpen(false);
     addHisotryRecordList(value);
@@ -69,13 +51,14 @@ const SearchInput = (props) => {
 
   return (
     <div className={styles.input_box} style={props.style || {}}>
-      <div className={styles.setting_btn} onClick={handleShowSettingDialog}>
-        <SettingOutlined />
-      </div>
+      <Filter open={pickerOpen} setOpen={changePickerOpen} value={filter}
+        triggerClassName={styles.setting_btn}
+        onChange={next => { setFilter(next); setLocalFilterData(next); }}
+        onSearch={() => handleSearch(value)} />
       <Popover
         placement="bottomLeft"
         trigger={'click'}
-        open={popoverOpen}
+        open={popoverOpen && !pickerOpen}
         arrow={false}
         overlayInnerStyle={{
           padding: 0

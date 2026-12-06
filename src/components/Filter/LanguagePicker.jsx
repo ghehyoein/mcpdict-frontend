@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
-import { Button, Empty, Input, Select } from "antd";
-import { DownOutlined, RightOutlined, CheckOutlined } from "@ant-design/icons";
+import { Button, Empty, Input } from "antd";
+import { DownOutlined, RightOutlined } from "@ant-design/icons";
 import { sify } from "chinese-conv";
 import { Virtuoso } from "react-virtuoso";
 import { generateColorOrGradient } from "../../utils";
@@ -20,6 +20,7 @@ import {
 } from "../../utils/constant";
 import { getLocalPageSettingData } from "../../pages/Setting";
 import { showDialectInfo } from "../DialectInfo";
+import { pointVisible, editors, transitions } from "./visibility";
 import styles from "./LanguagePicker.module.less";
 
 const groupOptions = [
@@ -27,111 +28,157 @@ const groupOptions = [
   [DiTuJiErFenQv, "地图集二分区"],
   [YinDianFenQv, "音典分区"],
   ["district", "行政区划"],
-  [WeiHuRen, "维护人"],
+  ["person", "录入人／维护人"],
 ].map(([value, label]) => ({ value, label }));
 const adminFields = [Sheng, Shi, Xian, Zhen, Cun, ZiRanCun];
 
 const fold = (text) => sify(text.normalize("NFC").toLowerCase());
 
-function pointTree(store, group, query, palette) {
+function pointTree(
+  store,
+  group,
+  query,
+  palette,
+  flags,
+  includeMaintainers,
+  groupedScope,
+  schemes,
+) {
   const root = new Map();
-  const byName = new Map(
-    store.dialectInfos.map((info) => [info[JianCheng], info]),
-  );
-  for (const name of store.dialectNames) {
-    const info = byName.get(name);
-    if (!info) continue;
+  for (const info of store.dialectInfos) {
+    const name = info[JianCheng];
+    if (!pointVisible(name, flags)) continue;
     const admin = adminFields
       .map((field) => info[field])
       .filter((v) => v && v !== "/");
+    const split = (raw) =>
+      String(raw || "")
+        .split("－")
+        .filter(Boolean);
+    let paths = [group === "district" ? admin : split(info[group])];
+    if (group === "custom") {
+      paths = schemes
+        .filter((s) => s.names.includes(name))
+        .map((s) => split(s.name));
+      if (!paths.length) paths = [["未分类"]];
+    }
+    if (group === "person") {
+      const people = new Set();
+      for (const raw of [
+        editors[name] || "（无）",
+        includeMaintainers ? info[WeiHuRen] : "",
+      ]) {
+        for (const person of String(raw || "")
+          .split(/[,，、;；]/)
+          .map((p) => p.trim())) {
+          if (person && person !== "null") people.add(person);
+        }
+      }
+      paths = Array.from(people, (person) => [person]);
+    }
+    if (flags.transitions) paths.push(...transitions[name].paths.map(split));
     const fields = [
       name,
       info[YuYan],
       info[DiTuJiErFenQv],
       info[YinDianFenQv],
-      info[WeiHuRen],
       ...admin,
     ];
-    if (query && !fold(fields.join(" ")).includes(query)) continue;
-    const levels =
-      group === "district"
-        ? admin
-        : String(info[group] || "")
-            .split("－")
-            .filter(Boolean);
-    if (group !== "name" && !levels.length) levels.push("未分类");
-    let branch = root;
-    const path = [];
-    for (const level of levels) {
-      path.push(level);
-      const key = JSON.stringify(path);
-      if (!branch.has(key))
-        branch.set(key, {
-          key,
-          label: level,
-          members: [],
-          branches: new Map(),
-        });
-      const node = branch.get(key);
-      node.members.push(name);
-      branch = node.branches;
+    if (group !== "person") fields.push(editors[name], info[WeiHuRen]);
+    const pointMatches = !query || fold(fields.join(" ")).includes(query);
+    for (const levels of paths) {
+      if (!pointMatches && !fold(levels.join(" ")).includes(query)) continue;
+      if (!levels.length && groupedScope) continue;
+      if (group !== "name" && !levels.length) levels.push("未分类");
+      let branch = root;
+      const path = [];
+      for (const level of levels) {
+        path.push(level);
+        const key = JSON.stringify(path);
+        if (!branch.has(key))
+          branch.set(key, {
+            key,
+            label: level,
+            members: new Set(),
+            branches: new Map(),
+          });
+        const node = branch.get(key);
+        node.members.add(name);
+        branch = node.branches;
+      }
+      const key = JSON.stringify([...path, null, name]);
+      branch.set(key, {
+        key,
+        label: name,
+        value: name,
+        color: info[FenQvEnum[palette].color],
+        inferred: flags.transitions && transitions[name].inferred,
+      });
     }
-    branch.set("point:" + name, {
-      key: "point:" + name,
-      label: name,
-      value: name,
-      color: info[FenQvEnum[palette].color],
-    });
   }
-  return root.values();
+  return Array.from(root.values());
 }
 
-function regionTree(nodes, query) {
-  return nodes.flatMap((node) => {
-    const match = !query || fold(node.value).includes(query);
-    const children = regionTree(node.children || [], match ? "" : query);
-    if (
-      !match &&
-      !children.length &&
-      !node.dialects.some((name) => fold(name).includes(query))
-    )
-      return [];
-    return [
-      {
-        key: node.value,
-        label: node.title,
-        value: node.value,
-        members: node.dialects,
-        children,
-      },
-    ];
-  });
-}
+const visibilityOptions = [
+  { value: "only", label: "仅显示" },
+  { value: "show", label: "显示" },
+  { value: "hide", label: "隐藏" },
+];
 
-export default function LanguagePicker({ mode, store, value, onChange, id }) {
-  const [open, setOpen] = useState(false);
+export default function LanguagePicker({
+  mode,
+  store,
+  value,
+  onChange,
+  flags,
+  onFlagsChange,
+  single,
+  onDone,
+  onSearch,
+  options,
+  setOptions,
+  schemes,
+}) {
+  const settings = getLocalPageSettingData();
+  const palette = settings.pickerPalette || settings.partitionMode;
   const [search, setSearch] = useState("");
-  const [group, setGroup] = useState("name");
+  const group =
+    options.group ||
+    (mode === "district"
+      ? "district"
+      : mode === "area" || mode === "custom"
+        ? settings.partitionMode
+        : "name");
   const [expanded, setExpanded] = useState(new Set());
   const [collapsedMatches, setCollapsedMatches] = useState(new Set());
-  const [palette, setPalette] = useState(() =>
-    getLocalPageSettingData().partitionMode === YinDianFenQv
-      ? YinDianFenQv
-      : DiTuJiErFenQv,
-  );
-  const multi = mode === "custom";
-  const region = mode === "area" || mode === "district";
-  const selected = new Set(multi ? value || [] : value ? [value] : []);
+  const multi = !single;
+  const selected = new Set(value);
   const query = fold(search.trim());
-  const tree = useMemo(() => {
-    if (!open) return [];
-    if (region)
-      return regionTree(
-        mode === "area" ? store.dialectCateTree : store.dialectDistrictTree,
+  const tree = useMemo(
+    () =>
+      pointTree(
+        store,
+        group,
         query,
-      );
-    return Array.from(pointTree(store, group, query, palette));
-  }, [open, region, mode, store, group, query, palette]);
+        palette,
+        flags,
+        options.maintainers !== false,
+        mode === "area" || mode === "district",
+        schemes,
+      ),
+    [
+      store,
+      group,
+      query,
+      palette,
+      flags.island,
+      flags.history,
+      flags.transitions,
+      options.maintainers,
+      mode,
+      schemes,
+    ],
+  );
   const visible = [];
   function visit(nodes, depth) {
     for (const node of nodes) {
@@ -156,8 +203,7 @@ export default function LanguagePicker({ mode, store, value, onChange, id }) {
   }
   function choose(names) {
     if (!multi) {
-      onChange(names[0]);
-      setOpen(false);
+      onChange(selected.has(names[0]) ? [] : names);
       return;
     }
     const remove = names.every((name) => selected.has(name));
@@ -170,179 +216,199 @@ export default function LanguagePicker({ mode, store, value, onChange, id }) {
   }
   function selectRow(node) {
     if (node.value) choose([node.value]);
-    else if (multi) choose(node.members);
+    else if (multi) choose([...node.members]);
     else toggle(node.key);
   }
 
   function selectionState(node) {
-    const members = node.members || [node.value];
+    const members = node.members ? [...node.members] : [node.value];
     if (members.every((name) => selected.has(name))) return true;
     if (members.some((name) => selected.has(name))) return "mixed";
     return false;
   }
 
-  const summary = multi ? `已选 ${selected.size} 个语言点` : value;
-  const placeholder = {
-    lang: "选择语言点",
-    custom: "自选语言点",
-    area: "选择语言分区",
-    district: "选择行政区",
-  }[mode];
+  const groups =
+    mode === "area"
+      ? groupOptions.filter((o) =>
+          [DiTuJiErFenQv, YinDianFenQv].includes(o.value),
+        )
+      : mode === "lang"
+        ? [...groupOptions, { value: "custom", label: "自选方案" }]
+        : groupOptions;
   return (
-    <div className={styles.picker}>
-      <Button
-        id={id}
-        block
-        className={styles.trigger}
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        {selected.size ? summary : placeholder}
-        {open ? <DownOutlined /> : <RightOutlined />}
-      </Button>
-      {open && (
-        <div className={styles.panel}>
-          <Input.Search
-            aria-label="搜索语言点或分区"
-            placeholder="搜索语言点或分区"
-            allowClear
-            value={search}
+    <>
+      <div className={styles.filters}>
+        {Object.entries({ island: "方言岛", history: "历史音" }).map(
+          ([key, label]) => (
+            <label key={key}>
+              {label}
+              <select
+                aria-label={label}
+                value={flags[key] || "show"}
+                onChange={(e) =>
+                  onFlagsChange({ ...flags, [key]: e.target.value })
+                }
+              >
+                {visibilityOptions.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ),
+        )}
+      </div>
+      {mode !== "district" && (
+        <label className={styles.group}>
+          分类方式
+          <select
+            aria-label="分类方式"
+            value={group}
             onChange={(e) => {
-              setSearch(e.target.value);
+              setOptions({ ...options, group: e.target.value });
+              setExpanded(new Set());
               setCollapsedMatches(new Set());
             }}
-            onPressEnter={(e) => e.preventDefault()}
-          />
-          {!region && (
-            <div className={styles.controls}>
-              <Select
-                aria-label="分类方式"
-                value={group}
-                options={groupOptions}
-                onChange={(v) => {
-                  setGroup(v);
-                  setExpanded(new Set());
-                }}
-              />
-              <Button
+          >
+            {groups.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {group === "person" && (
+        <label>
+          <input
+            type="checkbox"
+            checked={options.maintainers !== false}
+            onChange={(e) =>
+              setOptions({ ...options, maintainers: e.target.checked })
+            }
+          />{" "}
+          包含维护人
+        </label>
+      )}
+      {group === YinDianFenQv && (
+        <label>
+          <input
+            type="checkbox"
+            checked={Boolean(flags.transitions)}
+            onChange={(e) =>
+              setOptions({ ...options, group, transitions: e.target.checked })
+            }
+          />{" "}
+          过渡色
+        </label>
+      )}
+      <Input
+        placeholder="搜索语言点或分区"
+        aria-label="搜索语言点或分区"
+        allowClear
+        value={search}
+        onChange={(e) => {
+          setSearch(e.target.value);
+          setCollapsedMatches(new Set());
+        }}
+        onPressEnter={(e) => {
+          if (!e.nativeEvent.isComposing) onSearch();
+        }}
+      />
+      {visible.length ? (
+        <Virtuoso
+          key={group + query}
+          style={{ height: Math.min(256, visible.length * 36) }}
+          data={visible}
+          computeItemKey={(_, row) => row.node.key}
+          itemContent={(_, { node, depth, branch, unfolded }) => (
+            <div
+              className={styles.row}
+              style={{ paddingInlineStart: Math.min(depth, 6) * 12 }}
+            >
+              {(multi || node.value) && (
+                <button
+                  type="button"
+                  className={styles.check}
+                  aria-label={`选择${node.label}`}
+                  aria-pressed={selectionState(node)}
+                  onClick={() => selectRow(node)}
+                >
+                  {{ true: "☑", mixed: "⊟", false: "☐" }[selectionState(node)]}
+                </button>
+              )}
+              <button
+                type="button"
+                className={styles.choice}
+                aria-label={
+                  branch
+                    ? `${unfolded ? "收起" : "展开"}${node.label}`
+                    : `查看${node.label}详情`
+                }
+                aria-expanded={branch ? unfolded : undefined}
                 onClick={() =>
-                  setPalette(
-                    palette === YinDianFenQv ? DiTuJiErFenQv : YinDianFenQv,
-                  )
+                  branch
+                    ? toggle(node.key)
+                    : showDialectInfo({
+                        dialectName: node.value,
+                        color: node.color,
+                      })
                 }
               >
-                {palette === YinDianFenQv ? "音典配色" : "地图集配色"}
-              </Button>
+                {branch && (unfolded ? <DownOutlined /> : <RightOutlined />)}
+                <span
+                  className={node.color ? styles.badge : undefined}
+                  style={{ background: generateColorOrGradient(node.color) }}
+                >
+                  {node.label}
+                  {node.inferred && "*"}
+                </span>
+                {node.members && <small>{node.members.size}</small>}
+              </button>
             </div>
           )}
-          {visible.length ? (
-            <Virtuoso
-              key={group + query}
-              style={{ height: Math.min(256, visible.length * 36) }}
-              data={visible}
-              computeItemKey={(_, row) => row.node.key}
-              itemContent={(_, { node, depth, branch, unfolded }) => (
-                <div
-                  className={styles.row}
-                  style={{ paddingInlineStart: Math.min(depth, 6) * 12 }}
-                >
-                  {branch && (
-                    <Button
-                      type="text"
-                      size="small"
-                      aria-label={`${unfolded ? "收起" : "展开"}${node.label}`}
-                      aria-expanded={unfolded}
-                      onClick={() => toggle(node.key)}
-                    >
-                      {unfolded ? <DownOutlined /> : <RightOutlined />}
-                    </Button>
-                  )}
-                  <button
-                    type="button"
-                    className={styles.choice}
-                    aria-pressed={
-                      multi
-                        ? selectionState(node)
-                        : node.value
-                          ? selected.has(node.value)
-                          : undefined
-                    }
-                    onClick={() => selectRow(node)}
-                  >
-                    {multi && (
-                      <span aria-hidden="true">
-                        {
-                          { true: "☑", mixed: "⊟", false: "☐" }[
-                            selectionState(node)
-                          ]
-                        }
-                      </span>
-                    )}
-                    <span
-                      className={node.color ? styles.badge : undefined}
-                      style={{
-                        background: generateColorOrGradient(node.color),
-                      }}
-                    >
-                      {node.label}
-                    </span>
-                    {node.members && <small>{node.members.length}</small>}
-                    {!multi && selected.has(node.value) && <CheckOutlined />}
-                  </button>
-                  {node.color && (
-                    <Button
-                      type="text"
-                      size="small"
-                      aria-label={`查看${node.label}详情`}
-                      onClick={() =>
-                        showDialectInfo({
-                          dialectName: node.value,
-                          color: node.color,
-                        })
-                      }
-                    >
-                      ⓘ
-                    </Button>
-                  )}
-                </div>
-              )}
-            />
-          ) : (
-            <Empty
-              image={Empty.PRESENTED_IMAGE_SIMPLE}
-              description="没有匹配的语言点"
-            />
-          )}
-          <div className={styles.controls}>
-            {multi && (
-              <Button
-                size="small"
-                disabled={!visible.length}
-                onClick={() =>
-                  onChange([
-                    ...new Set([
-                      ...selected,
-                      ...tree.flatMap((n) => n.members || [n.value]),
-                    ]),
-                  ])
-                }
-              >
-                全选{query && "匹配项"}
-              </Button>
-            )}
-            <Button
-              size="small"
-              disabled={!selected.size}
-              onClick={() => onChange(multi ? [] : undefined)}
-            >
-              清空
-            </Button>
-            <Button size="small" type="primary" onClick={() => setOpen(false)}>
-              完成
-            </Button>
-          </div>
-        </div>
+        />
+      ) : (
+        <Empty
+          image={Empty.PRESENTED_IMAGE_SIMPLE}
+          description="没有匹配的语言点"
+        />
       )}
-    </div>
+      <div className={styles.controls}>
+        {multi && (
+          <Button
+            size="small"
+            disabled={!visible.length}
+            onClick={() =>
+              onChange([
+                ...new Set([
+                  ...selected,
+                  ...tree.flatMap((n) =>
+                    n.members ? [...n.members] : [n.value],
+                  ),
+                ]),
+              ])
+            }
+          >
+            全选{query && "匹配项"}
+          </Button>
+        )}
+        <Button
+          size="small"
+          disabled={!selected.size}
+          onClick={() => onChange([])}
+        >
+          清空
+        </Button>
+        <small>已选 {selected.size} 项</small>
+        <Button size="small" onClick={onSearch}>
+          搜索
+        </Button>
+        <Button size="small" type="primary" onClick={onDone}>
+          完成
+        </Button>
+      </div>
+    </>
   );
 }

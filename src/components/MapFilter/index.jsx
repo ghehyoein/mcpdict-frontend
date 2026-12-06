@@ -18,6 +18,7 @@ const MapFilter = ({
   onSearchResultChange,
   onRadioValueChange,
   defaultValue = "",
+  onPickerOpenChange,
 }) => {
   const { store } = useStore();
   let navigate = useNavigate();
@@ -28,13 +29,18 @@ const MapFilter = ({
   const [radioValue, setRadioValue] = useState();
   const [formData, setFormData] = useState(getLocalFilterData());
 
+  const [pickerOpen, setPickerOpen] = useState(false);
+  function changePickerOpen(open) {
+    if (open) setFormData(getLocalFilterData());
+    setPickerOpen(open);
+    onPickerOpenChange?.(open);
+  }
+
   // 处理 Filter 变化
   const handleFilterChange = (allValues) => {
     // console.log('allValues', allValues);
     setLocalFilterData(allValues);
     setFormData(allValues);
-    setSearchResult([]);
-    onSearchResultChange?.([]);
   };
 
   // 处理输入变化
@@ -44,6 +50,7 @@ const MapFilter = ({
 
   // 处理搜索
   const handleSearch = () => {
+    changePickerOpen(false);
     const q = searchParams.get("q");
     if (inputValue === q) {
       search(inputValue);
@@ -69,8 +76,14 @@ const MapFilter = ({
     let dialectList = getSearchDialectList(
       formData,
       store.dialectCateTree,
-      store.dialectDistrictTree
+      store.dialectDistrictTree,
+      store.dialectNames
     );
+    if (dialectList === null) {
+      setSearchResult([]);
+      onSearchResultChange?.([]);
+      return;
+    }
     setLoading(true);
     try {
       const result = await queryChars({
@@ -133,7 +146,6 @@ const MapFilter = ({
 
   return (
     <div className={styles.mapFilter}>
-      <Filter onChange={handleFilterChange} hiddenQueryType />
       <Input.Search
         value={inputValue}
         placeholder="请输入单字"
@@ -156,6 +168,8 @@ const MapFilter = ({
         onChange={handleInputChange}
         onSearch={handleSearch}
       />
+      <Filter open={pickerOpen} setOpen={changePickerOpen} value={formData}
+        onChange={handleFilterChange} onSearch={handleSearch} hiddenQueryType />
       <Radio.Group
         optionType="button"
         buttonStyle="solid"

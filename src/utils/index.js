@@ -1,7 +1,9 @@
+import { pointVisible, hasVisibilityFilter } from "../components/Filter/visibility";
 import { message } from "antd";
 import {
   JianCheng,
   YinDianYanSe,
+  YinDianFenQv,
   FenQvEnum,
   KangXi,
   HanDa,
@@ -422,30 +424,28 @@ function findDialectsByPath(tree, path) {
   return searchNode(tree, pathLevels);
 }
 
-export const getSearchDialectList = (
-  filterData,
-  dialectCateTree,
-  dialectDistrictTree
-) => {
-  let dialectList;
-  if (filterData.filterMode === "lang") {
-    dialectList = filterData?.dialectName ? [filterData.dialectName] : [];
-  } else if (filterData.filterMode === "custom") {
-    dialectList = filterData.dialectCustoms;
-  } else if (filterData.filterMode === "area") {
-    let dialects = findDialectsByPath(dialectCateTree, filterData.dialectArea);
-    // console.log('dialects', filterData.dialectArea, dialects)
-    dialectList = dialects;
-  } else if (filterData.filterMode === "district") {
-    let dialects = findDialectsByPath(
-      dialectDistrictTree,
-      filterData.dialectDistrict
-    );
-    // console.log("dialects", dialects);
-    dialectList = dialects;
-  }
-  return dialectList;
-};
+export function selectedDialectNames(data, areaTree, districtTree) {
+  const mode = data.filterMode;
+  if (Array.isArray(data.pointSelections?.[mode])) return data.pointSelections[mode];
+  if (mode === "area") return findDialectsByPath(areaTree, data.dialectArea);
+  if (mode === "district") return findDialectsByPath(districtTree, data.dialectDistrict);
+  if (mode === "custom") return data.dialectCustoms || [];
+  return data.dialectName ? [data.dialectName] : [];
+}
+
+export function effectiveVisibility(data, view = data.filterMode, visibilityKey = "visibility") {
+  const options = data.pickerOptions?.[view];
+  return { ...data[visibilityKey], transitions: options?.group === YinDianFenQv && options.transitions };
+}
+
+export function getSearchDialectList(data, areaTree, districtTree, names) {
+  const selected = selectedDialectNames(data, areaTree, districtTree);
+  const flags = effectiveVisibility(data);
+  if (!hasVisibilityFilter(flags)) return selected;
+  const eligible = (selected.length ? selected : names).filter(name => pointVisible(name, flags));
+  // The API treats an empty list as unrestricted. Null means this filter matches nothing.
+  return eligible.length ? eligible : null;
+}
 
 export function transformDialectInfosToTree(dialectInfos) {
   const tree = {};

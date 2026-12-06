@@ -96,8 +96,14 @@ const Search = (props) => {
     let dialectList = getSearchDialectList(
       filterData,
       store.dialectCateTree,
-      store.dialectDistrictTree
+      store.dialectDistrictTree,
+      store.dialectNames
     );
+    if (dialectList === null) {
+      setSearchData([]);
+      NProgress.done();
+      return;
+    }
     // console.log('🐍', {
     //   filterData: JSON.parse(JSON.stringify(filterData)),
     //   dialectList: JSON.parse(JSON.stringify(dialectList)),

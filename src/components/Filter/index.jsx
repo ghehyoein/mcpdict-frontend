@@ -1,19 +1,19 @@
-import React, { useState, useEffect, useImperativeHandle } from "react";
-import { SettingOutlined } from "@ant-design/icons";
-import { usePad } from "../../utils/hooks";
-import { createRoot } from "react-dom/client";
-import Dialog from "../Dialog";
-
+import { Button, Popover, Radio } from "antd";
+import { DownOutlined, SettingOutlined } from "@ant-design/icons";
+import useStore from "@/store";
+import { selectedDialectNames } from "../../utils";
+import { effectiveVisibility } from "../../utils";
+import { pointVisible } from "./visibility";
+import CustomSchemes, {
+  schemeMembers,
+  updateSchemeMembers,
+} from "./CustomSchemes";
+import LanguagePicker from "./LanguagePicker";
 import HanZiSVG from "./svgs/hanzi.svg?react";
 import CiDianSVG from "./svgs/cidian.svg?react";
 import ZhuShiSVG from "./svgs/zhushi.svg?react";
 import DuYinSVG from "./svgs/duyin.svg?react";
-
-import { Form, Radio, Flex } from "antd";
-import LanguagePicker from "./LanguagePicker";
-import useStore from "@/store";
-import { useRef } from "react";
-import { clearPageCache } from "../../utils";
+import styles from "./LanguagePicker.module.less";
 
 const filterDefaultData = {
   filterMode: "lang",
@@ -28,7 +28,7 @@ export const getLocalFilterData = () => {
   try {
     const filterDataLocalStr = localStorage.getItem("filterData");
     let filterData;
-    
+
     if (filterDataLocalStr && filterDataLocalStr !== "undefined") {
       filterData = JSON.parse(filterDataLocalStr);
     } else {
@@ -43,7 +43,7 @@ export const getLocalFilterData = () => {
         filterData[key] = defaultFieldVal;
       }
     }
-    
+
     return filterData;
   } catch (error) {
     console.error("获取筛选本地存储值失败：", error);
@@ -54,8 +54,8 @@ export const getLocalFilterData = () => {
 
 export const setLocalFilterData = (filterData) => {
   // 输入验证
-  if (!filterData || typeof filterData !== 'object') {
-    console.error('无效的筛选数据');
+  if (!filterData || typeof filterData !== "object") {
+    console.error("无效的筛选数据");
     return false;
   }
 
@@ -68,279 +68,184 @@ export const setLocalFilterData = (filterData) => {
   }
 };
 
-export const Filter = React.forwardRef(
-  /**
-   * 搜索输入组件，用于处理用户搜索输入和设置对话框。
-   *
-   * @param {Object} props - 组件属性。
-   * @param {boolean} [props.tmpMode] - 临时模式
-   * @param {Object} [props.tmpFilterData] - 临时data
-   * @param {Function} [props.onChange] - 临时模式
-   * @param {boolean} [props.hiddenQueryType] - 隐藏queryType字段，并默认赋值为hanzi
-   */
-  (props, ref) => {
-    const { tmpMode, tmpFilterData, onChange, hiddenQueryType } = props;
+const modes = [
+  { label: "语言", value: "lang" },
+  { label: "自选", value: "custom" },
+  { label: "分区", value: "area" },
+  { label: "行政区", value: "district" },
+];
+const queryTypes = [
+  { label: "汉字", value: "hanzi", Icon: HanZiSVG },
+  { label: "读音", value: "duyin", Icon: DuYinSVG },
+  { label: "注释", value: "zhushi", Icon: ZhuShiSVG },
+  { label: "辞典", value: "cidian", Icon: CiDianSVG, disabled: true },
+];
 
-    const [form] = Form.useForm();
-    const filterMode = Form.useWatch("filterMode", form);
-    const { store } = useStore();
-
-    useImperativeHandle(ref, () => {
-      // 需要将暴露的接口返回出去
-      return {
-        reset: resetFormData,
-        getValues: getAllFormData,
-      };
+export function Filter({
+  open,
+  setOpen,
+  value,
+  onChange,
+  onSearch,
+  single = false,
+  hiddenQueryType = false,
+  triggerClassName,
+}) {
+  const { store } = useStore();
+  const mode = single ? "lang" : value.filterMode;
+  const visibilityKey = single ? "longVisibility" : "visibility";
+  const view = single ? "long" : mode;
+  const options = value.pickerOptions?.[view] || {};
+  const flags = effectiveVisibility(value, view, visibilityKey);
+  function setOptions(next) {
+    const updated = {
+      ...value,
+      pickerOptions: { ...value.pickerOptions, [view]: next },
+    };
+    if (
+      single &&
+      value.dialectName &&
+      !pointVisible(
+        value.dialectName,
+        effectiveVisibility(updated, view, visibilityKey),
+      )
+    ) {
+      updated.dialectName = undefined;
+    }
+    onChange(updated);
+  }
+  const names = single
+    ? [value.dialectName].filter(Boolean)
+    : selectedDialectNames(
+        value,
+        store.dialectCateTree,
+        store.dialectDistrictTree,
+      );
+  const visibleNames = names.filter((name) => pointVisible(name, flags));
+  const schemes = value.schemes || [
+    {
+      name: "默认方案",
+      names: value.pointSelections?.custom || value.dialectCustoms || [],
+    },
+  ];
+  const current = value.currentScheme || schemes[0].name;
+  function changeScheme(nextSchemes, name) {
+    onChange({
+      ...value,
+      schemes: nextSchemes,
+      currentScheme: name,
+      pointSelections: {
+        ...value.pointSelections,
+        custom: schemeMembers(nextSchemes, name),
+      },
     });
-
-    const handleFormChange = (changedValues, allValues) => {
-      // console.log('changedValues, allValues', changedValues, allValues)
-      if (hiddenQueryType) {
-        allValues.queryType = 'hanzi'
-      }
-      onChange && onChange(allValues);
-    };
-
-    const getAllFormData = () => {
-      return form.getFieldsValue();
-    };
-
-    const resetFormData = () => {
-      form.setFieldsValue(filterDefaultData);
-    };
-
-    useEffect(() => {
-      setTimeout(() => {
-        const filterData = getLocalFilterData();
-        for (const key in filterDefaultData) {
-          const defaultFieldVal = filterDefaultData[key];
-          if (!filterData[key]) {
-            filterData[key] = defaultFieldVal;
-          }
-        }
-        if (tmpMode) {
-          form.setFieldsValue(tmpFilterData);
-        } else {
-          // console.log('🍉', filterData)
-          form.setFieldsValue(filterData);
-        }
-      }, 0);
-    }, []);
-
-    return (
-      <Form form={form} onValuesChange={handleFormChange}>
-        {
-          !props.hiddenQueryType && <Form.Item
-          name="queryType"
-          style={{
-            display: "flex",
-            justifyContent: "center",
-          }}
-        >
-          <Radio.Group
-            options={[
-              {
-                value: "hanzi",
-                label: (
-                  <Flex gap="small" justify="center" align="center" vertical>
-                    <HanZiSVG />
-                    汉字
-                  </Flex>
-                ),
-              },
-              {
-                value: "duyin",
-                label: (
-                  <Flex gap="small" justify="center" align="center" vertical>
-                    <DuYinSVG />
-                    读音
-                  </Flex>
-                ),
-                // disabled: true,
-              },
-              {
-                value: "zhushi",
-                label: (
-                  <Flex gap="small" justify="center" align="center" vertical>
-                    <ZhuShiSVG />
-                    注释
-                  </Flex>
-                ),
-                // disabled: true,
-              },
-              {
-                value: "cidian",
-                label: (
-                  <Flex gap="small" justify="center" align="center" vertical>
-                    <CiDianSVG />
-                    辞典
-                  </Flex>
-                ),
-                disabled: true,
-              },
-            ]}
-          />
-        </Form.Item>
-        }
-        <Form.Item name="filterMode">
-          <Radio.Group
-            block
-            options={[
-              { label: "语言", value: "lang" },
-              ...(tmpMode
-                ? []
-                : [
-                    { label: "自选", value: "custom" },
-                    { label: "分区", value: "area" },
-                    { label: "行政区", value: "district" },
-                  ]),
-            ]}
-            optionType="button"
-            buttonStyle="solid"
-          />
-        </Form.Item>
-        {Object.entries({
-          lang: "dialectName",
-          custom: "dialectCustoms",
-          area: "dialectArea",
-          district: "dialectDistrict",
-        }).map(([mode, field]) => (
-          <Form.Item key={mode} name={field} hidden={filterMode !== mode}>
-            <LanguagePicker mode={mode} store={store} />
-          </Form.Item>
-        ))}
-      </Form>
+  }
+  function changeSelection(next) {
+    if (mode === "custom") {
+      const kept = names.filter((name) => !pointVisible(name, flags));
+      changeScheme(
+        updateSchemeMembers(schemes, current, [...kept, ...next]),
+        current,
+      );
+      return;
+    }
+    onChange(
+      single
+        ? { ...value, dialectName: next[0] }
+        : {
+            ...value,
+            pointSelections: { ...value.pointSelections, [mode]: next },
+          },
     );
   }
-);
-
-/**
- * 搜索输入组件Dialog，用于处理用户搜索输入和设置对话框。
- *
- * @param {Object} props - 组件属性。
- * @param {boolean} [props.tmpMode] - 临时模式
- * @param {Object} [props.tmpFilterData] - 临时data
- * @param {Function} [props.onOk] - ok时的回调函数。
- * @param {Function} [props.onClose] - close时的回调函数。
- * @param {boolean} [props.hiddenQueryType] - 隐藏queryType字段，并默认赋值为hanzi
- */
-const FilterDialog = (props) => {
-  const { tmpMode, onOk, tmpFilterData, onClose, hiddenQueryType } = props;
-  const [open, setOpen] = useState(true);
-  // const [formData, setFormData] = useState()
-  const formRef = useRef();
-
-  const handleDialogOk = () => {
-    const formData = formRef.current.getValues();
-    // console.log('🍓', formData, formRef.current.getValues())
-    setOpen(false);
-    if (!tmpMode) {
-      setLocalFilterData(formData);
+  function updateFlags(next) {
+    const updated = {
+      ...value,
+      [visibilityKey]: { island: next.island, history: next.history },
+    };
+    if (single && value.dialectName && !pointVisible(value.dialectName, next)) {
+      updated.dialectName = undefined;
     }
-    onOk && onOk(formData);
-  };
-
-  const handleDialogClose = () => {
-    setOpen(false);
-    onClose && onClose();
-  };
-
-  const handleDialogCancel = () => {
-    formRef.current.reset();
-  };
-
-  const handleFilterChange = (allValues) => {
-    // setFormData(allValues)
-  };
-
-  return (
-    <Dialog
-      title={
-        <div>
-          筛选
-          <span
-            style={{
-              fontSize: 12,
-              color: "#999",
-              fontWeight: "normal",
-            }}
-          >
-            （如遇搜索异常，请
-            <span
-              style={{ color: "var(--color)", cursor: "pointer" }}
-              onClick={() => clearPageCache()}
-            >
-              点击此处
-            </span>
-            ）
-          </span>
-        </div>
-      }
-      open={open}
-      cancelText="重置"
-      onOk={handleDialogOk}
-      onCancel={handleDialogCancel}
-      onClose={handleDialogClose}
-    >
-      <Filter
-        ref={formRef}
-        tmpMode={tmpMode}
-        tmpFilterData={tmpFilterData}
-        onChange={handleFilterChange}
-        hiddenQueryType={hiddenQueryType}
-      />
-    </Dialog>
-  );
-};
-
-export default FilterDialog;
-
-let dialogContainer = null;
-let root = null;
-export const showFilterDialog = (props = {}) => {
-  const { tmpMode, tmpFilterData, onClose, onOk, hiddenQueryType } = props;
-
-  // 如果对话框容器已经存在，则不再创建新的容器
-  if (!dialogContainer) {
-    dialogContainer = document.createElement("div");
-    document.body.appendChild(dialogContainer);
-    root = createRoot(dialogContainer); // 创建根实例
+    onChange(updated);
   }
-  const remove = (callback) => {
-    // console.log('dialogContainer', dialogContainer)
-    setTimeout(() => {
-      if (dialogContainer.parentNode) {
-        dialogContainer.parentNode.removeChild(dialogContainer);
-        dialogContainer = null; // 清空容器引用
-        root = null; // 清空根实例引用
-      }
-      callback();
-    }, 380); // 这里的500ms是为了等待动画完成
-  };
-
-  // 定义关闭对话框的方法
-  const handleClose = (...args) => {
-    remove(() => {
-      // 调用传递的onClose回调，如果有的话
-      onClose && onClose.call(this, ...args);
-    });
-  };
-  // 定义关闭对话框的方法
-  const handleOk = (...args) => {
-    remove(() => {
-      // 调用传递的onOk回调，如果有的话
-      onOk && onOk.call(this, ...args);
-    });
-  };
-
-  // 渲染对话框组件到根中
-  root.render(
-    <FilterDialog
-      tmpMode={tmpMode}
-      tmpFilterData={tmpFilterData}
-      onOk={handleOk}
-      onClose={handleClose}
-      hiddenQueryType={hiddenQueryType}
-    />
+  const panel = open && (
+    <section aria-label="语言点选择器" className={styles.panel}>
+      {!hiddenQueryType && (
+        <Radio.Group
+          aria-label="查询类型"
+          value={value.queryType}
+          options={queryTypes.map(({ Icon, label, ...option }) => ({
+            ...option,
+            label: (
+              <span className={styles.queryType}>
+                <Icon />
+                {label}
+              </span>
+            ),
+          }))}
+          onChange={(e) => onChange({ ...value, queryType: e.target.value })}
+        />
+      )}
+      {!single && (
+        <Radio.Group
+          aria-label="选择模式"
+          value={mode}
+          optionType="button"
+          buttonStyle="solid"
+          options={modes}
+          onChange={(e) => onChange({ ...value, filterMode: e.target.value })}
+        />
+      )}
+      {mode === "custom" && (
+        <CustomSchemes
+          schemes={schemes}
+          current={current}
+          onChange={changeScheme}
+        />
+      )}
+      <LanguagePicker
+        schemes={schemes}
+        options={options}
+        setOptions={setOptions}
+        key={mode}
+        mode={mode}
+        store={store}
+        single={single}
+        value={visibleNames}
+        onChange={changeSelection}
+        flags={flags}
+        onFlagsChange={updateFlags}
+        onDone={() => setOpen(false)}
+        onSearch={() => {
+          setOpen(false);
+          onSearch();
+        }}
+      />
+    </section>
   );
-};
+  return (
+    <Popover
+      open={open}
+      trigger={[]}
+      placement="bottomLeft"
+      arrow={false}
+      content={panel}
+      overlayClassName={styles.dropdown}
+    >
+      <Button
+        aria-label="选择语言点"
+        aria-expanded={open}
+        className={triggerClassName}
+        onClick={() => setOpen(true)}
+      >
+        {triggerClassName ? (
+          <SettingOutlined />
+        ) : (
+          <>
+            已选 {visibleNames.length} 个语言点 <DownOutlined />
+          </>
+        )}
+      </Button>
+    </Popover>
+  );
+}
