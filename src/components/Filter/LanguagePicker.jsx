@@ -457,9 +457,11 @@ export default function LanguagePicker({
         <button type="button" onClick={onSearch}>
           搜索
         </button>
-        <button type="button" className={styles.done} onClick={onDone}>
-          完成
-        </button>
+        {onDone && (
+          <button type="button" className={styles.done} onClick={onDone}>
+            完成
+          </button>
+        )}
       </div>
     </>
   );

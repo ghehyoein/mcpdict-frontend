@@ -19,6 +19,7 @@ const MapFilter = ({
   onRadioValueChange,
   defaultValue = "",
   onPickerOpenChange,
+  inlinePicker = false,
 }) => {
   const { store } = useStore();
   let navigate = useNavigate();
@@ -79,7 +80,7 @@ const MapFilter = ({
       formData,
       store.dialectCateTree,
       store.dialectDistrictTree,
-      store.dialectNames
+      store.dialectNames,
     );
     if (dialectList === null) {
       setSearchResult([]);
@@ -96,7 +97,7 @@ const MapFilter = ({
         result?.data?.data ?? [],
         result?.data?.variants ?? [],
         inputVal,
-        store.dialectSort
+        store.dialectSort,
       ).map((ele) => {
         return {
           ...ele,
@@ -146,32 +147,45 @@ const MapFilter = ({
     }
   }, [defaultValue]);
 
+  const searchInput = (
+    <Input.Search
+      value={inputValue}
+      placeholder="请输入单字"
+      loading={loading}
+      enterButton
+      count={{
+        // 最大字符数，不同于原生 `maxLength`，超出后标红但不会截断
+        max: 1,
+        // 自定义字符计数，例如标准 emoji 长度大于 1，可以自定义计数策略将其改为 1
+        strategy: (value) => {
+          return unicodeLengthIgnoreSequence(value);
+        },
+        // 当字符数超出 `count.max` 时的自定义裁剪逻辑，不配置时不进行裁剪
+        exceedFormatter: (value, config) => {
+          let segments = new Intl.Segmenter().segment(value);
+          const hanziList = [...segments].slice(0, config.max);
+          return hanziList.map((ele) => ele.segment).join("");
+        },
+      }}
+      onChange={handleInputChange}
+      onSearch={handleSearch}
+    />
+  );
+
   return (
     <div className={styles.mapFilter}>
-      <Filter open={pickerOpen} setOpen={changePickerOpen} value={formData}
-        onChange={handleFilterChange} onSearch={handleSearch} hiddenQueryType />
-      <Input.Search
-        value={inputValue}
-        placeholder="请输入单字"
-        loading={loading}
-        enterButton
-        count={{
-          // 最大字符数，不同于原生 `maxLength`，超出后标红但不会截断
-          max: 1,
-          // 自定义字符计数，例如标准 emoji 长度大于 1，可以自定义计数策略将其改为 1
-          strategy: (value) => {
-            return unicodeLengthIgnoreSequence(value);
-          },
-          // 当字符数超出 `count.max` 时的自定义裁剪逻辑，不配置时不进行裁剪
-          exceedFormatter: (value, config) => {
-            let segments = new Intl.Segmenter().segment(value);
-            const hanziList = [...segments].slice(0, config.max);
-            return hanziList.map((ele) => ele.segment).join("");
-          },
-        }}
-        onChange={handleInputChange}
+      <Filter
+        open={pickerOpen}
+        setOpen={changePickerOpen}
+        value={formData}
+        onChange={handleFilterChange}
         onSearch={handleSearch}
-      />
+        hiddenQueryType
+        inlinePicker={inlinePicker}
+      >
+        {inlinePicker && searchInput}
+      </Filter>
+      {!inlinePicker && searchInput}
       <Radio.Group
         optionType="button"
         buttonStyle="solid"

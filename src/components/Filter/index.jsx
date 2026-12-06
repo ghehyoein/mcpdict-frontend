@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Dialog from "../Dialog";
 import { Button, Popover, Radio } from "antd";
 import { DownOutlined } from "@ant-design/icons";
@@ -91,8 +91,28 @@ export function Filter({
   onSearch,
   single = false,
   hiddenQueryType = false,
+  inlinePicker = false,
+  children,
 }) {
   const { store } = useStore();
+  const triggerRef = useRef(null);
+  const [placement, setPlacement] = useState("bottomLeft");
+  function sizeMenu(popup) {
+    if (!triggerRef.current) return;
+    const { width, top, bottom } = triggerRef.current.getBoundingClientRect();
+    const viewport = window.visualViewport;
+    const viewportTop = viewport?.offsetTop ?? 0;
+    const viewportBottom =
+      viewportTop + (viewport?.height ?? document.documentElement.clientHeight);
+    // Prefer the space below so the four mode buttons stay accessible above the menu.
+    const below = viewportBottom - bottom;
+    const above = top - viewportTop;
+    const openAbove = below < 112 && above > below;
+    setPlacement(openAbove ? "topLeft" : "bottomLeft");
+    const room = openAbove ? above : below;
+    popup.style.setProperty("--picker-width", width + "px");
+    popup.style.setProperty("--picker-height", Math.max(0, room - 12) + "px");
+  }
   const mode = single ? "lang" : value.filterMode;
   const visibilityKey = single ? "longVisibility" : "visibility";
   const view = single ? "long" : mode;
@@ -169,8 +189,11 @@ export function Filter({
     }
     onChange(updated);
   }
-  const panel = open && (
-    <section aria-label="语言点选择器" className={styles.panel}>
+  const panel = (inlinePicker || open) && (
+    <section
+      aria-label="语言点选择器"
+      className={inlinePicker ? styles.inlinePanel : styles.panel}
+    >
       <LanguagePicker
         schemes={schemes}
         options={options}
@@ -183,7 +206,7 @@ export function Filter({
         onChange={changeSelection}
         flags={flags}
         onFlagsChange={updateFlags}
-        onDone={() => setOpen(false)}
+        onDone={inlinePicker ? undefined : () => setOpen(false)}
         onSearch={() => {
           setOpen(false);
           onSearch();
@@ -216,36 +239,47 @@ export function Filter({
         optionType="button"
         buttonStyle="solid"
         options={single ? modes.slice(0, 1) : modes}
-        onChange={(e) => onChange({ ...value, filterMode: e.target.value })}
+        onChange={(e) => {
+          setOpen(false);
+          onChange({ ...value, filterMode: e.target.value });
+        }}
       />
       {mode === "custom" && (
         <small className={styles.pendingNote}>自选分区功能待更新</small>
       )}
-      <Popover
-        open={open}
-        trigger={[]}
-        placement="bottomLeft"
-        arrow={false}
-        content={panel}
-        overlayClassName={styles.dropdown}
-      >
-        <Button
-          aria-label="选择语言点"
-          aria-expanded={open}
-          block
-          className={styles.pointTrigger}
-          onClick={() => setOpen(true)}
+      {children}
+      {inlinePicker ? (
+        panel
+      ) : (
+        <Popover
+          open={open}
+          trigger={[]}
+          placement={placement}
+          autoAdjustOverflow={false}
+          onPopupAlign={sizeMenu}
+          arrow={false}
+          content={panel}
+          overlayClassName={styles.dropdown}
         >
-          <span>
-            {visibleNames.length === 1
-              ? visibleNames[0]
-              : visibleNames.length
-                ? `已选 ${visibleNames.length} 个语言点`
-                : "请选择语言点"}
-          </span>
-          <DownOutlined />
-        </Button>
-      </Popover>
+          <Button
+            ref={triggerRef}
+            aria-label="选择语言点"
+            aria-expanded={open}
+            block
+            className={styles.pointTrigger}
+            onClick={() => setOpen(true)}
+          >
+            <span>
+              {visibleNames.length === 1
+                ? visibleNames[0]
+                : visibleNames.length
+                  ? `已选 ${visibleNames.length} 个语言点`
+                  : "请选择语言点"}
+            </span>
+            <DownOutlined />
+          </Button>
+        </Popover>
+      )}
     </div>
   );
 }
