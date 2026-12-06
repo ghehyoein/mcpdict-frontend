@@ -119,3 +119,26 @@
     translate: -50% 0;
   }
 }
+.filterForm {
+  display: grid;
+  gap: 24px;
+  margin-bottom: 24px;
+  :global(.ant-radio-group)[aria-label="查询类型"] {
+    justify-self: center;
+  }
+}
+.pointTrigger {
+  justify-content: space-between;
+}
+.cacheHelp {
+  font-size: 12px;
+  font-weight: normal;
+  color: #999;
+  button {
+    border: 0;
+    padding: 0;
+    background: none;
+    color: var(--color);
+    cursor: pointer;
+  }
+}

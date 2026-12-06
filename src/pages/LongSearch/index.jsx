@@ -11,7 +11,7 @@ import { queryChars, queryLongString } from '../../services';
 import { copy, delay, formatSearchData, generateColorOrGradient, getBackgroundColorByName, groupVariants, parseSplitStr, splitStringInto2DArray } from '../../utils';
 import Char from './components/Char';
 import Dialog from '../../components/Dialog';
-import { getLocalFilterData, setLocalFilterData, Filter } from '../../components/Filter';
+import { getLocalFilterData, setLocalFilterData, FilterDialog } from '../../components/Filter';
 import { SettingOutlined } from '@ant-design/icons';
 import { getLocalPageSettingData } from '../Setting';
 import { JianCheng, ShengDiao } from '../../utils/constant';
@@ -264,9 +264,11 @@ const LongSearch = (props) => {
           }}
           onChange={handleTextareaChange} />
         <div className={styles.btn_box}>
-          <Filter open={pickerOpen} setOpen={setPickerOpen} value={filterData}
-            single hiddenQueryType triggerClassName={styles.setting_btn}
-            onChange={changeFilter} onSearch={() => handleSearch(filterData)} />
+          <Button aria-label="筛选" aria-haspopup="dialog" className={styles.setting_btn}
+            onClick={() => setPickerOpen(true)}><SettingOutlined /></Button>
+          {pickerOpen && <FilterDialog single initialValue={getLocalFilterData()}
+            onClose={() => setPickerOpen(false)}
+            onSubmit={next => { changeFilter(next); handleSearch(next); }} />}
           <br />
           <button className={styles.search_btn} onClick={() => handleSearch(filterData)}>搜索</button>
         </div>

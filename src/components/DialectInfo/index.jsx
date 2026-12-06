@@ -42,7 +42,7 @@ const SkeletonBlock = () => {
 }
 
 
-const DialectInfo = (props) => {
+export const DialectInfo = (props) => {
   const {
     dialectName,
     color,

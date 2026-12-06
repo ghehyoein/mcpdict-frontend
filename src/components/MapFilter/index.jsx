@@ -41,6 +41,8 @@ const MapFilter = ({
     // console.log('allValues', allValues);
     setLocalFilterData(allValues);
     setFormData(allValues);
+    setSearchResult([]);
+    onSearchResultChange?.([]);
   };
 
   // 处理输入变化
@@ -146,6 +148,8 @@ const MapFilter = ({
 
   return (
     <div className={styles.mapFilter}>
+      <Filter open={pickerOpen} setOpen={changePickerOpen} value={formData}
+        onChange={handleFilterChange} onSearch={handleSearch} hiddenQueryType />
       <Input.Search
         value={inputValue}
         placeholder="请输入单字"
@@ -168,8 +172,6 @@ const MapFilter = ({
         onChange={handleInputChange}
         onSearch={handleSearch}
       />
-      <Filter open={pickerOpen} setOpen={changePickerOpen} value={formData}
-        onChange={handleFilterChange} onSearch={handleSearch} hiddenQueryType />
       <Radio.Group
         optionType="button"
         buttonStyle="solid"

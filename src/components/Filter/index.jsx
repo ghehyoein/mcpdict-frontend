@@ -1,8 +1,13 @@
+import { useState } from "react";
+import Dialog from "../Dialog";
 import { Button, Popover, Radio } from "antd";
-import { DownOutlined, SettingOutlined } from "@ant-design/icons";
+import { DownOutlined } from "@ant-design/icons";
 import useStore from "@/store";
-import { selectedDialectNames } from "../../utils";
-import { effectiveVisibility } from "../../utils";
+import {
+  clearPageCache,
+  selectedDialectNames,
+  effectiveVisibility,
+} from "../../utils";
 import { pointVisible } from "./visibility";
 import CustomSchemes, {
   schemeMembers,
@@ -89,7 +94,6 @@ export function Filter({
   onSearch,
   single = false,
   hiddenQueryType = false,
-  triggerClassName,
 }) {
   const { store } = useStore();
   const mode = single ? "lang" : value.filterMode;
@@ -170,32 +174,6 @@ export function Filter({
   }
   const panel = open && (
     <section aria-label="语言点选择器" className={styles.panel}>
-      {!hiddenQueryType && (
-        <Radio.Group
-          aria-label="查询类型"
-          value={value.queryType}
-          options={queryTypes.map(({ Icon, label, ...option }) => ({
-            ...option,
-            label: (
-              <span className={styles.queryType}>
-                <Icon />
-                {label}
-              </span>
-            ),
-          }))}
-          onChange={(e) => onChange({ ...value, queryType: e.target.value })}
-        />
-      )}
-      {!single && (
-        <Radio.Group
-          aria-label="选择模式"
-          value={mode}
-          optionType="button"
-          buttonStyle="solid"
-          options={modes}
-          onChange={(e) => onChange({ ...value, filterMode: e.target.value })}
-        />
-      )}
       {mode === "custom" && (
         <CustomSchemes
           schemes={schemes}
@@ -224,28 +202,126 @@ export function Filter({
     </section>
   );
   return (
-    <Popover
-      open={open}
-      trigger={[]}
-      placement="bottomLeft"
-      arrow={false}
-      content={panel}
-      overlayClassName={styles.dropdown}
-    >
-      <Button
-        aria-label="选择语言点"
-        aria-expanded={open}
-        className={triggerClassName}
-        onClick={() => setOpen(true)}
+    <div className={styles.filterForm}>
+      {!hiddenQueryType && (
+        <Radio.Group
+          aria-label="查询类型"
+          value={value.queryType}
+          options={queryTypes.map(({ Icon, label, ...option }) => ({
+            ...option,
+            label: (
+              <span className={styles.queryType}>
+                <Icon />
+                {label}
+              </span>
+            ),
+          }))}
+          onChange={(e) => onChange({ ...value, queryType: e.target.value })}
+        />
+      )}
+      <Radio.Group
+        aria-label="选择模式"
+        value={mode}
+        block
+        optionType="button"
+        buttonStyle="solid"
+        options={single ? modes.slice(0, 1) : modes}
+        onChange={(e) => onChange({ ...value, filterMode: e.target.value })}
+      />
+      <Popover
+        open={open}
+        trigger={[]}
+        placement="bottomLeft"
+        arrow={false}
+        content={panel}
+        overlayClassName={styles.dropdown}
       >
-        {triggerClassName ? (
-          <SettingOutlined />
-        ) : (
-          <>
-            已选 {visibleNames.length} 个语言点 <DownOutlined />
-          </>
-        )}
-      </Button>
-    </Popover>
+        <Button
+          aria-label="选择语言点"
+          aria-expanded={open}
+          block
+          className={styles.pointTrigger}
+          onClick={() => setOpen(true)}
+        >
+          <span>
+            {visibleNames.length === 1
+              ? visibleNames[0]
+              : visibleNames.length
+                ? `已选 ${visibleNames.length} 个语言点`
+                : "请选择语言点"}
+          </span>
+          <DownOutlined />
+        </Button>
+      </Popover>
+    </div>
+  );
+}
+
+// Each opening gets its own draft. Only an explicit submit applies it to the query.
+export function FilterDialog({
+  initialValue,
+  single = false,
+  onClose,
+  onSubmit,
+}) {
+  const [draft, setDraft] = useState(initialValue);
+  const [expanded, setExpanded] = useState(false);
+  function reset() {
+    setExpanded(false);
+    setDraft(
+      single
+        ? {
+            ...draft,
+            dialectName: undefined,
+            longVisibility: undefined,
+            pickerOptions: { ...draft.pickerOptions, long: undefined },
+          }
+        : {
+            ...draft,
+            ...filterDefaultData,
+            dialectName: initialValue.dialectName,
+            visibility: undefined,
+            pickerOptions: { long: draft.pickerOptions?.long },
+            pointSelections: {
+              lang: [],
+              area: [],
+              district: [],
+              custom: draft.schemes
+                ? schemeMembers(
+                    draft.schemes,
+                    draft.currentScheme || draft.schemes[0].name,
+                  )
+                : [],
+            },
+          },
+    );
+  }
+  return (
+    <Dialog
+      open
+      title={
+        <div>
+          筛选{" "}
+          <small className={styles.cacheHelp}>
+            （如遇搜索异常，请
+            <button onClick={clearPageCache}>点击此处</button>）
+          </small>
+        </div>
+      }
+      cancelText="重置"
+      onCancel={reset}
+      onClose={onClose}
+      onOk={() => onSubmit(draft)}
+    >
+      <Filter
+        open={expanded}
+        setOpen={setExpanded}
+        single={single}
+        hiddenQueryType={single}
+        value={draft}
+        onChange={setDraft}
+        onSearch={() => onSubmit(draft)}
+      />
+    </Dialog>
   );
 }

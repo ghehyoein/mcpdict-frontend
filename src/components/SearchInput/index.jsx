@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Input, Popover } from 'antd';
+import { SettingOutlined } from '@ant-design/icons';
+import { Button, Input, Popover } from 'antd';
 import styles from "./index.module.less";
-import { Filter, getLocalFilterData, setLocalFilterData } from '../Filter';
+import { FilterDialog, getLocalFilterData, setLocalFilterData } from '../Filter';
 import HistoryRecord, { addHisotryRecordList } from '../HistoryRecord';
 
 /**
@@ -51,10 +52,14 @@ const SearchInput = (props) => {
 
   return (
     <div className={styles.input_box} style={props.style || {}}>
-      <Filter open={pickerOpen} setOpen={changePickerOpen} value={filter}
-        triggerClassName={styles.setting_btn}
-        onChange={next => { setFilter(next); setLocalFilterData(next); }}
-        onSearch={() => handleSearch(value)} />
+      <Button aria-label="筛选" aria-haspopup="dialog" className={styles.setting_btn}
+        onClick={() => changePickerOpen(true)}><SettingOutlined /></Button>
+      {pickerOpen && <FilterDialog initialValue={filter} onClose={() => changePickerOpen(false)}
+        onSubmit={next => {
+          setLocalFilterData(next);
+          changePickerOpen(false);
+          props.onSearch?.(value, value === props.defaultValue);
+        }} />}
       <Popover
         placement="bottomLeft"
         trigger={'click'}

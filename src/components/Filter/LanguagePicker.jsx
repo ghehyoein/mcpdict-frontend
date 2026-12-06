@@ -18,8 +18,11 @@ import {
   ZiRanCun,
   WeiHuRen,
 } from "../../utils/constant";
-import { getLocalPageSettingData } from "../../pages/Setting";
-import { showDialectInfo } from "../DialectInfo";
+import {
+  getLocalPageSettingData,
+  setLocalPageSettingData,
+} from "../../pages/Setting";
+import { DialectInfo } from "../DialectInfo";
 import { pointVisible, editors, transitions } from "./visibility";
 import styles from "./LanguagePicker.module.less";
 
@@ -139,8 +142,16 @@ export default function LanguagePicker({
   setOptions,
   schemes,
 }) {
+  const [detail, setDetail] = useState(null);
   const settings = getLocalPageSettingData();
-  const palette = settings.pickerPalette || settings.partitionMode;
+  const [palette, setPalette] = useState(settings.pickerPalette);
+  function changePalette(next) {
+    setPalette(next);
+    setLocalPageSettingData({
+      ...getLocalPageSettingData(),
+      pickerPalette: next,
+    });
+  }
   const [search, setSearch] = useState("");
   const group =
     options.group ||
@@ -259,6 +270,17 @@ export default function LanguagePicker({
           ),
         )}
       </div>
+      <label className={styles.group}>
+        配色方案
+        <select
+          aria-label="配色方案"
+          value={palette}
+          onChange={(e) => changePalette(e.target.value)}
+        >
+          <option value={DiTuJiErFenQv}>地图集配色</option>
+          <option value={YinDianFenQv}>音典配色</option>
+        </select>
+      </label>
       {mode !== "district" && (
         <label className={styles.group}>
           分类方式
@@ -350,7 +372,7 @@ export default function LanguagePicker({
                 onClick={() =>
                   branch
                     ? toggle(node.key)
-                    : showDialectInfo({
+                    : setDetail({
                         dialectName: node.value,
                         color: node.color,
                       })
@@ -375,6 +397,7 @@ export default function LanguagePicker({
           description="没有匹配的语言点"
         />
       )}
+      {detail && <DialectInfo {...detail} onClose={() => setDetail(null)} />}
       <div className={styles.controls}>
         {multi && (
           <Button

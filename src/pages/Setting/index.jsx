@@ -4,13 +4,11 @@ import { AppstoreOutlined, ClearOutlined, MailOutlined, SaveOutlined, SettingOut
 import { Menu } from 'antd';
 import { Button, Checkbox, Form, Input } from 'antd';
 import { Radio } from 'antd';
-import { ChenFangFenQv, DiTuJiErFenQv, YinDianFenQv } from '../../utils/constant';
+import { DiTuJiErFenQv } from '../../utils/constant';
 import { useEffect } from 'react';
 import { usePad } from '../../utils/hooks';
 import { message } from 'antd';
-import { getLocalFilterData, setLocalFilterData } from '../../components/Filter';
-import useStore from '@/store';
-import { clearPageCache, delay, transformDialectInfosToTree } from '../../utils';
+import { clearPageCache } from '../../utils';
 import { Divider } from 'antd';
 
 
@@ -76,24 +74,9 @@ export const setLocalPageSettingData = (pageSettingData) => {
 export default () => {
   const [form] = Form.useForm();
   const isPad = usePad()
-  const { store, setStore } = useStore()
 
   const handleFinish = (values) => {
-    // console.log('Success:', values);
-    const previousPartition = getLocalPageSettingData().partitionMode
-    setLocalPageSettingData(values)
-    // 缓存完页面设置之后，清空筛选条件
-    const filterData = getLocalFilterData()
-    if (previousPartition !== values.partitionMode) {
-      filterData.dialectArea = undefined
-      setLocalFilterData(filterData)
-    }
-    // 重新设置分区的treeData 
-    const dialectCateTree = transformDialectInfosToTree(store.dialectInfos)
-    // console.log('dialectCateTree', dialectCateTree);
-    setStore({
-      dialectCateTree: dialectCateTree,
-    });
+    setLocalPageSettingData({ ...getLocalPageSettingData(), ...values })
     message.success('设置成功')
   };
 
@@ -125,40 +108,6 @@ export default () => {
         onFinish={handleFinish}
         autoComplete="off"
       >
-        <Form.Item
-          label="分区方案"
-          name="partitionMode"
-          rules={[
-            {
-              required: true,
-              message: '请选择分区方案',
-            },
-          ]}
-        >
-          <Radio.Group
-            optionType="button"
-            options={[
-              {
-                label: '地图集二分区',
-                value: DiTuJiErFenQv,
-              },
-              {
-                label: '音典分区',
-                value: YinDianFenQv,
-              },
-              // {
-              //   label: '陈邡分区',
-              //   value: ChenFangFenQv,
-              // }
-            ]}
-          />
-        </Form.Item>
-        <Form.Item label="语言点选择器配色" name="pickerPalette">
-          <Radio.Group optionType="button" options={[
-            { label: '地图集配色', value: DiTuJiErFenQv },
-            { label: '音典配色', value: YinDianFenQv }
-          ]} />
-        </Form.Item>
         <Form.Item
           label="调类样式"
           name="toneType"
