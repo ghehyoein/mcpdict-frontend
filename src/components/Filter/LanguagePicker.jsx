@@ -175,7 +175,7 @@ export default function LanguagePicker({
     options.group ||
     (mode === "district"
       ? "district"
-      : mode === "area" || mode === "custom"
+      : mode === "area"
         ? settings.partitionMode
         : "name");
   const [expanded, setExpanded] = useState(new Set());
@@ -261,7 +261,7 @@ export default function LanguagePicker({
       ? groupOptions.filter((o) =>
           [DiTuJiErFenQv, YinDianFenQv].includes(o.value),
         )
-      : mode === "lang"
+      : mode === "lang" || mode === "custom"
         ? [...groupOptions, { value: "custom", label: "自选方案" }]
         : groupOptions;
   return (

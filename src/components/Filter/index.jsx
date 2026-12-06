@@ -9,10 +9,7 @@ import {
   effectiveVisibility,
 } from "../../utils";
 import { pointVisible } from "./visibility";
-import CustomSchemes, {
-  schemeMembers,
-  updateSchemeMembers,
-} from "./CustomSchemes";
+import { schemeMembers, updateSchemeMembers } from "./CustomSchemes";
 import LanguagePicker from "./LanguagePicker";
 import HanZiSVG from "./svgs/hanzi.svg?react";
 import CiDianSVG from "./svgs/cidian.svg?react";
@@ -174,13 +171,6 @@ export function Filter({
   }
   const panel = open && (
     <section aria-label="语言点选择器" className={styles.panel}>
-      {mode === "custom" && (
-        <CustomSchemes
-          schemes={schemes}
-          current={current}
-          onChange={changeScheme}
-        />
-      )}
       <LanguagePicker
         schemes={schemes}
         options={options}
@@ -228,6 +218,9 @@ export function Filter({
         options={single ? modes.slice(0, 1) : modes}
         onChange={(e) => onChange({ ...value, filterMode: e.target.value })}
       />
+      {mode === "custom" && (
+        <small className={styles.pendingNote}>自选分区功能待更新</small>
+      )}
       <Popover
         open={open}
         trigger={[]}
