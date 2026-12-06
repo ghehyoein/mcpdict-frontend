@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Button, Empty, Input } from "antd";
+import { Empty, Input } from "antd";
 import { DownOutlined, RightOutlined } from "@ant-design/icons";
 import { sify } from "chinese-conv";
 import { Virtuoso } from "react-virtuoso";
@@ -120,6 +120,24 @@ function pointTree(
     }
   }
   return Array.from(root.values());
+}
+
+function PickerCheckbox({ state, label, onChange, children }) {
+  return (
+    <label className={styles.check}>
+      <input
+        type="checkbox"
+        aria-label={label}
+        checked={state === true}
+        ref={(input) => {
+          if (input) input.indeterminate = state === "mixed";
+        }}
+        onChange={onChange}
+      />
+      <span className={styles.checkMark} aria-hidden="true" />
+      {children}
+    </label>
+  );
 }
 
 const visibilityOptions = [
@@ -270,17 +288,29 @@ export default function LanguagePicker({
           ),
         )}
       </div>
-      <label className={styles.group}>
-        配色方案
-        <select
+      <div className={styles.paletteRow}>
+        <span>配色方案</span>
+        <div
+          role="radiogroup"
           aria-label="配色方案"
-          value={palette}
-          onChange={(e) => changePalette(e.target.value)}
+          className={styles.paletteSwitch}
         >
-          <option value={DiTuJiErFenQv}>地图集配色</option>
-          <option value={YinDianFenQv}>音典配色</option>
-        </select>
-      </label>
+          {[
+            [DiTuJiErFenQv, "地图集配色"],
+            [YinDianFenQv, "音典配色"],
+          ].map(([key, label]) => (
+            <label key={key}>
+              <input
+                type="radio"
+                name="pickerPalette"
+                checked={palette === key}
+                onChange={() => changePalette(key)}
+              />
+              <span>{label}</span>
+            </label>
+          ))}
+        </div>
+      </div>
       {mode !== "district" && (
         <label className={styles.group}>
           分类方式
@@ -302,30 +332,34 @@ export default function LanguagePicker({
         </label>
       )}
       {group === "person" && (
-        <label>
-          <input
-            type="checkbox"
-            checked={options.maintainers !== false}
-            onChange={(e) =>
-              setOptions({ ...options, maintainers: e.target.checked })
-            }
-          />{" "}
+        <PickerCheckbox
+          state={options.maintainers !== false}
+          label="包含维护人"
+          onChange={(e) =>
+            setOptions({ ...options, maintainers: e.target.checked })
+          }
+        >
           包含维护人
-        </label>
+        </PickerCheckbox>
       )}
       {group === YinDianFenQv && (
-        <label>
-          <input
-            type="checkbox"
-            checked={Boolean(flags.transitions)}
-            onChange={(e) =>
-              setOptions({ ...options, group, transitions: e.target.checked })
-            }
-          />{" "}
+        <PickerCheckbox
+          state={Boolean(flags.transitions)}
+          label="过渡色"
+          onChange={(e) =>
+            setOptions({ ...options, group, transitions: e.target.checked })
+          }
+        >
           过渡色
-        </label>
+        </PickerCheckbox>
       )}
       <Input
+        className={styles.pointSearch}
+        suffix={
+          <small className={styles.selectionCount} aria-live="polite">
+            已选 {selected.size} 项
+          </small>
+        }
         placeholder="搜索语言点或分区"
         aria-label="搜索语言点或分区"
         allowClear
@@ -341,24 +375,20 @@ export default function LanguagePicker({
       {visible.length ? (
         <Virtuoso
           key={group + query}
-          style={{ height: Math.min(256, visible.length * 36) }}
+          style={{ height: Math.min(224, visible.length * 52) }}
           data={visible}
           computeItemKey={(_, row) => row.node.key}
           itemContent={(_, { node, depth, branch, unfolded }) => (
             <div
               className={styles.row}
-              style={{ paddingInlineStart: Math.min(depth, 6) * 12 }}
+              style={{ paddingInlineStart: Math.min(depth, 6) * 18 }}
             >
               {(multi || node.value) && (
-                <button
-                  type="button"
-                  className={styles.check}
-                  aria-label={`选择${node.label}`}
-                  aria-pressed={selectionState(node)}
-                  onClick={() => selectRow(node)}
-                >
-                  {{ true: "☑", mixed: "⊟", false: "☐" }[selectionState(node)]}
-                </button>
+                <PickerCheckbox
+                  state={selectionState(node)}
+                  label={`选择${node.label}`}
+                  onChange={() => selectRow(node)}
+                />
               )}
               <button
                 type="button"
@@ -400,8 +430,8 @@ export default function LanguagePicker({
       {detail && <DialectInfo {...detail} onClose={() => setDetail(null)} />}
       <div className={styles.controls}>
         {multi && (
-          <Button
-            size="small"
+          <button
+            type="button"
             disabled={!visible.length}
             onClick={() =>
               onChange([
@@ -415,22 +445,21 @@ export default function LanguagePicker({
             }
           >
             全选{query && "匹配项"}
-          </Button>
+          </button>
         )}
-        <Button
-          size="small"
+        <button
+          type="button"
           disabled={!selected.size}
           onClick={() => onChange([])}
         >
           清空
-        </Button>
-        <small>已选 {selected.size} 项</small>
-        <Button size="small" onClick={onSearch}>
+        </button>
+        <button type="button" onClick={onSearch}>
           搜索
-        </Button>
-        <Button size="small" type="primary" onClick={onDone}>
+        </button>
+        <button type="button" className={styles.done} onClick={onDone}>
           完成
-        </Button>
+        </button>
       </div>
     </>
   );

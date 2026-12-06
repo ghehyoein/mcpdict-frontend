@@ -1,16 +1,10 @@
-.controls {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.controls > :last-child {
-  margin-inline-start: auto;
-}
 .row {
   display: flex;
   align-items: center;
-  min-height: 36px;
+  min-height: 52px;
+  box-sizing: border-box;
+  gap: 2px;
+  padding-block: 4px;
 }
 .choice {
   display: flex;
@@ -18,7 +12,8 @@
   gap: 8px;
   flex: 1;
   min-width: 0;
-  padding: 4px 6px;
+  min-height: 44px;
+  padding: 0 6px;
   border: 0;
   border-radius: 4px;
   background: transparent;
@@ -26,8 +21,7 @@
   font: inherit;
   text-align: start;
   cursor: pointer;
-  &:hover,
-  &[aria-pressed="true"] {
+  &:hover {
     background: rgba(128, 128, 128, 0.12);
   }
   &:focus-visible {
@@ -35,14 +29,17 @@
     outline-offset: -2px;
   }
   small {
-    opacity: 0.7;
+    margin-inline: auto 6px;
+    color: #6e6e73;
+    font-variant-numeric: tabular-nums;
   }
 }
 .badge {
-  padding: 1px 7px;
+  padding: 2px 8px;
   border-radius: 4px;
   color: white;
   text-shadow: 0 1px 2px #333;
+  overflow-wrap: anywhere;
 }
 
 .dropdown {
@@ -76,26 +73,121 @@
   font: inherit;
   color: inherit;
   background: var(--ant-color-bg-container, white);
-  border: 1px solid var(--ant-color-border, #d9d9d9);
-  border-radius: 4px;
-  padding: 3px;
+  border: 0;
+  color: var(--color);
+  border-radius: 5px;
+  padding: 5px 2px;
 }
 .check {
-  flex: 0 0 36px;
-  min-height: 36px;
-  font: inherit;
-  font-size: 19px;
+  position: relative;
+  display: inline-flex;
+  width: fit-content;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-shrink: 0;
   cursor: pointer;
-  border: 0;
-  background: transparent;
-  color: var(--color);
+  input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: inherit;
+  }
+}
+.checkMark {
+  box-sizing: border-box;
+  position: relative;
+  width: 21px;
+  height: 21px;
+  border: 1.8px solid #737378;
+  border-radius: 5px;
+  pointer-events: none;
+}
+.check input:checked + .checkMark,
+.check input:indeterminate + .checkMark {
+  background: var(--color);
+  border-color: var(--color);
+  &::after {
+    content: "";
+    position: absolute;
+    box-sizing: border-box;
+  }
+}
+.check input:checked + .checkMark::after {
+  left: 6px;
+  top: 2px;
+  width: 6px;
+  height: 11px;
+  border: solid white;
+  border-width: 0 2.2px 2.2px 0;
+  transform: rotate(40deg);
+}
+.check input:indeterminate + .checkMark::after {
+  inset: 50% 3.5px auto;
+  height: 2.2px;
+  background: white;
+  border-radius: 2px;
+  transform: translateY(-50%);
+}
+.check input:focus-visible + .checkMark {
+  outline: 2px solid var(--color);
+  outline-offset: 3px;
+}
+.selectionCount {
+  font-size: 12px;
+  color: #68686c;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
   position: sticky;
   bottom: 0;
   z-index: 1;
-  padding-block: 5px;
+  border-top: 1px solid rgba(60, 60, 67, 0.15);
   background: var(--ant-color-bg-elevated, white);
+  button {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 8px;
+    font: inherit;
+    font-size: 15px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--color);
+    cursor: pointer;
+    &:disabled {
+      color: #848489;
+      cursor: default;
+    }
+    &:focus-visible {
+      outline: 2px solid var(--color);
+      outline-offset: -2px;
+    }
+  }
+  .done {
+    font-weight: 600;
+  }
+}
+@media (forced-colors: active) {
+  .check input {
+    opacity: 1;
+    position: static;
+    width: 21px;
+    height: 21px;
+  }
+  .checkMark {
+    display: none;
+  }
 }
 .panel {
   display: grid;
@@ -140,5 +232,52 @@
     background: none;
     color: var(--color);
     cursor: pointer;
+  }
+}
+
+.paletteRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.paletteSwitch {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 8px;
+  background: #ededf0;
+  label {
+    position: relative;
+    cursor: pointer;
+  }
+  input {
+    opacity: 0;
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    cursor: inherit;
+    width: 100%;
+    height: 100%;
+  }
+  span {
+    display: block;
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 13px;
+  }
+  input:checked + span {
+    background: white;
+    box-shadow: 0 1px 3px #0002;
+    font-weight: 600;
+  }
+  input:focus-visible + span {
+    outline: 2px solid var(--color);
+  }
+}
+.pointSearch {
+  border-radius: 8px;
+  background: #f4f4f6;
+  input {
+    background: transparent;
   }
 }
