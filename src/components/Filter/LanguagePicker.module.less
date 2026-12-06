@@ -3,8 +3,13 @@
   align-items: center;
   min-height: 52px;
   box-sizing: border-box;
-  gap: 2px;
+  gap: 0;
   padding-block: 4px;
+  > .check {
+    box-sizing: border-box;
+    justify-content: flex-end;
+    padding-inline-end: 3px;
+  }
 }
 .choice {
   display: flex;
@@ -14,6 +19,7 @@
   min-width: 0;
   min-height: 44px;
   padding: 0 6px;
+  padding-inline-start: 2px;
   border: 0;
   border-radius: 4px;
   background: transparent;
