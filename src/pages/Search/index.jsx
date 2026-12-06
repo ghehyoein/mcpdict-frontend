@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import styles from "./index.module.less";
 import SearchInput from "@/components/SearchInput";
 import LogoBlock from "@/components/LogoBlock";
@@ -50,6 +50,9 @@ const Search = (props) => {
   const [searchParams] = useSearchParams();
   const [searchData, setSearchData] = useState([]);
 
+  const requestId = useRef(0);
+  const [page, setPage] = useState(null);
+  const [loading, setLoading] = useState(false);
   /**
    * 计算属性，用于检查搜索数据是否为空。
    *
@@ -79,12 +82,15 @@ const Search = (props) => {
    *
    * @param {string} value - 要搜索的值。
    */
-  const searchByType = async (value) => {
+  const searchByType = async (value, cursors = [0]) => {
+    const id = ++requestId.current;
+    if (cursors.length === 1 && cursors[0] === 0) setPage(null);
     if (!value) {
       setSearchData([]);
       return;
     }
 
+    setLoading(true);
     NProgress.start();
 
     const filterData = getLocalFilterData();
@@ -101,6 +107,7 @@ const Search = (props) => {
     );
     if (dialectList === null) {
       setSearchData([]);
+      setLoading(false);
       NProgress.done();
       return;
     }
@@ -129,10 +136,12 @@ const Search = (props) => {
       } else {
          result = await queryCharsByType({
           queryStr: value,
+          after: cursors[cursors.length - 1],
           dialectList,
           queryType: filterData.queryType
         });
-        console.log(result)
+        if (id !== requestId.current) return;
+        setPage({ cursors, next: result.data.nextCursor });
         const variants = result?.data?.variants ?? []
         groupVariantList = groupVariants(
           variants,
@@ -147,12 +156,12 @@ const Search = (props) => {
         ]
       });
       console.log('charGroupList', charGroupList)
-      setSearchData(charGroupList);
+      if (id === requestId.current) setSearchData(charGroupList);
     } catch (error) {
       console.error("error", error);
       // message.error(error.message)
     } finally {
-      NProgress.done();
+      if (id === requestId.current) { setLoading(false); NProgress.done(); }
     }
   };
 
@@ -173,6 +182,9 @@ const Search = (props) => {
       }
       searchByType(q);
     } else {
+      requestId.current++;
+      setPage(null);
+      setLoading(false);
       setSearchData([]);
       NProgress.done();
     }
@@ -213,6 +225,13 @@ const Search = (props) => {
 
           </div>)
       }
+      {page && (page.cursors.length > 1 || page.next != null) && (
+        <nav className={styles.pages} aria-label="搜索结果分页">
+          <Button disabled={loading || page.cursors.length === 1} onClick={() => searchByType(searchParams.get("q"), page.cursors.slice(0, -1))}>上一页</Button>
+          <span>第 {page.cursors.length} 页</span>
+          <Button disabled={loading || page.next == null} onClick={() => searchByType(searchParams.get("q"), [...page.cursors, page.next])}>下一页</Button>
+        </nav>
+      )}
       <div className={styles.search_content}>
         {!!searchParams.get("q") && !searchDataIsEmpty(searchData) ? (
           <LeftBox searchData={searchData} />
