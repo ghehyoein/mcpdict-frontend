@@ -24,7 +24,7 @@ import { useAsyncEffect } from 'ahooks';
  * @param {Object} props - 组件属性。
  */
 const LongSearch = (props) => {
-  const { store } = useStore()
+  const { store, pickerPalette } = useStore()
 
   const styleTagRef = useRef()
 
@@ -238,7 +238,7 @@ const LongSearch = (props) => {
     }
     const localFilterData = getLocalFilterData()
     showDialectNameTag(localFilterData.dialectName)
-  }, [store]);
+  }, [store, pickerPalette]);
 
   return (
     <>

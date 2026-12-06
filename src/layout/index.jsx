@@ -11,7 +11,7 @@ import zhCN from 'antd/locale/zh_CN';
 import { BuChongYueDu, BuDaiDiaoYinJieShu, CanKaoWenXian, Cun, DiTuJiErFenQv, DiTuJiErPaiXv, DiTuJiErYanSe, JianCheng, JingWeiDu, Sheng, ShengDiao, Shi, WeiHuRen, WuZhengZiShu, Xian, YinDianFenQv, YinDianPaiXv, YinDianYanSe, YinJieShu, YinXiShuoMing, YuYan, Zhen, ZiRanCun, ZiShu } from '../utils/constant';
 import { Badge, notification } from 'antd';
 import { useMobile, usePad } from '../utils/hooks';
-import { buildDistrictTree, getBackgroundColorFromItem, transformDialectInfosToTree } from '../utils';
+import { buildDistrictTree, transformDialectInfosToTree } from '../utils';
 import { getLocalPageSettingData } from '../pages/Setting';
 import { SmileOutlined } from '@ant-design/icons';
 import MiniAppQRCode from '../assets/webp/miniapp_qrcode.webp';
@@ -147,7 +147,7 @@ const Layout = (props) => {
             [YinXiShuoMing]: item[23], // [23] 音系說明
           }
         })
-        .filter(item => getBackgroundColorFromItem(item))
+        .filter(item => item[DiTuJiErYanSe] || item[YinDianYanSe])
       console.log('dialectInfos', dialectInfos)
       return {
         dialectInfos: dialectInfos,

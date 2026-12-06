@@ -3,7 +3,7 @@ import styles from './index.module.less';
 import { copy, generateColorOrGradient, getBackgroundColorFromItem, loadScript } from "../../utils";
 import { JianCheng, JingWeiDu } from "../../utils/constant";
 import { showDialectInfo } from "../DialectInfo";
-import { useAsyncEffect } from "ahooks";
+import useStore from "@/store";
 import { useState } from "react";
 import { getLocalPageSettingData } from "../../pages/Setting"
 import { mapStyle, mapStyleConfig, calculateDenseMapCenterAndZoom } from "./util";
@@ -19,7 +19,7 @@ export default function MapTiler({ dialectInfos, style }) {
   const localPageSettingData = getLocalPageSettingData()
   const [mapReady, setMapReady] = useState(false)
   const mapRef = useRef(null);
-  const [markerList, setMarkerList] = useState([])
+  const palette = useStore((state) => state.pickerPalette);
   const [currentMapStyle, setCurrentMapStyle] = useState(() => {
     // 从 localStorage 获取用户之前选择的样式，默认为高德地图
     const savedStyle = localStorage.getItem('mapStyle') || 'gaode';
@@ -115,32 +115,12 @@ export default function MapTiler({ dialectInfos, style }) {
       // 自动收起切换器
       setStyleSwitcherOpen(false);
       
-      // 样式切换后重新添加标记
-      mapRef.current.on('style.load', () => {
-        if (dialectInfos && dialectInfos.length > 0) {
-          // 清除现有标记
-          markerList.forEach(marker => {
-            try {
-              marker.remove();
-            } catch (error) {
-              console.error('marker移除失败：', error)
-            }
-          });
-          
-          // 重新添加标记
-          const newMarkerList = dialectInfos.map(item => makeDialectMarker(item)).filter(item => item);
-          setMarkerList(newMarkerList);
-          newMarkerList.forEach(marker => {
-            marker.addTo(mapRef.current);
-          });
-        }
-      });
     }
   };
 
   const makeDialectMarker = dialectItem => {
     const [longitude, latitude] = dialectItem[JingWeiDu].split(',')
-    if (!latitude && !latitude) {
+    if (!latitude || !longitude) {
       return
     }
     const markerDOM = document.createElement('div')
@@ -254,26 +234,15 @@ export default function MapTiler({ dialectInfos, style }) {
 
 
 
-  useAsyncEffect(async () => {
-    if (mapReady && dialectInfos && dialectInfos.length > 0) {
-      // 清除现有标记
-      markerList.forEach(marker => {
-        try {
-          marker.remove();
-        } catch (error) {
-          console.error('marker移除失败：', error)
-        }
-      })
-      
-      // 创建新的标记列表
-      const newMarkerList = dialectInfos.map(item => makeDialectMarker(item)).filter(item => item)
-      setMarkerList(newMarkerList)
-      
-      // 将新标记添加到地图上
-      newMarkerList.forEach(marker => {
-        marker.addTo(mapRef.current);
-      })
+  useEffect(() => {
+    if (!mapReady) return;
+    const markers = (dialectInfos || []).map(makeDialectMarker).filter(Boolean);
+    markers.forEach(marker => marker.addTo(mapRef.current));
+    return () => markers.forEach(marker => marker.remove());
+  }, [dialectInfos, mapReady, palette]);
 
+  useEffect(() => {
+    if (mapReady && dialectInfos?.length) {
       // 计算地图中心点和缩放级别
       try {
         const coordinates = dialectInfos
@@ -298,16 +267,6 @@ export default function MapTiler({ dialectInfos, style }) {
       } catch (error) {
         console.error('计算地图中心点和缩放级别失败：', error)
       }
-    } else if (mapReady && (!dialectInfos || dialectInfos.length === 0)) {
-      // 如果没有方言信息，清除所有标记
-      markerList.forEach(marker => {
-        try {
-          marker.remove();
-        } catch (error) {
-          console.error('marker移除失败：', error)
-        }
-      })
-      setMarkerList([])
     }
   }, [dialectInfos, mapReady]);
 

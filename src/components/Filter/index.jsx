@@ -91,7 +91,6 @@ export function Filter({
   onSearch,
   single = false,
   hiddenQueryType = false,
-  inlinePicker = false,
   children,
 }) {
   const { store } = useStore();
@@ -189,10 +188,10 @@ export function Filter({
     }
     onChange(updated);
   }
-  const panel = (inlinePicker || open) && (
+  const panel = open && (
     <section
       aria-label="语言点选择器"
-      className={inlinePicker ? styles.inlinePanel : styles.panel}
+      className={styles.panel}
     >
       <LanguagePicker
         schemes={schemes}
@@ -206,7 +205,7 @@ export function Filter({
         onChange={changeSelection}
         flags={flags}
         onFlagsChange={updateFlags}
-        onDone={inlinePicker ? undefined : () => setOpen(false)}
+        onDone={() => setOpen(false)}
         onSearch={() => {
           setOpen(false);
           onSearch();
@@ -248,38 +247,34 @@ export function Filter({
         <small className={styles.pendingNote}>自选分区功能待更新</small>
       )}
       {children}
-      {inlinePicker ? (
-        panel
-      ) : (
-        <Popover
-          open={open}
-          trigger={[]}
-          placement={placement}
-          autoAdjustOverflow={false}
-          onPopupAlign={sizeMenu}
-          arrow={false}
-          content={panel}
-          overlayClassName={styles.dropdown}
+            <Popover
+        open={open}
+        trigger={[]}
+        placement={placement}
+        autoAdjustOverflow={false}
+        onPopupAlign={sizeMenu}
+        arrow={false}
+        content={panel}
+        overlayClassName={styles.dropdown}
+      >
+        <Button
+          ref={triggerRef}
+          aria-label="选择语言点"
+          aria-expanded={open}
+          block
+          className={styles.pointTrigger}
+          onClick={() => setOpen(!open)}
         >
-          <Button
-            ref={triggerRef}
-            aria-label="选择语言点"
-            aria-expanded={open}
-            block
-            className={styles.pointTrigger}
-            onClick={() => setOpen(true)}
-          >
-            <span>
-              {visibleNames.length === 1
-                ? visibleNames[0]
-                : visibleNames.length
-                  ? `已选 ${visibleNames.length} 个语言点`
-                  : "请选择语言点"}
-            </span>
-            <DownOutlined />
-          </Button>
-        </Popover>
-      )}
+          <span>
+            {visibleNames.length === 1
+              ? visibleNames[0]
+              : visibleNames.length
+                ? `已选 ${visibleNames.length} 个语言点`
+                : "请选择语言点"}
+          </span>
+          <DownOutlined rotate={open ? 180 : 0} />
+        </Button>
+      </Popover>
     </div>
   );
 }

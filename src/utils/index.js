@@ -19,7 +19,8 @@ import {
   YuYan,
   HanZi,
 } from "./constant";
-import { getLocalPageSettingData } from "../pages/Setting";
+import { getLocalPageSettingData } from "./pageSettings";
+import useStore from "../store";
 
 export const logoUrl =
   "https://img.alicdn.com/imgextra/i2/O1CN01wwa6MD1aJ7CrANyNt_!!6000000003308-49-tps-256-256.webp";
@@ -297,8 +298,7 @@ export async function copy(textContent, showMessage = true) {
  * @returns {string} 对应的背景颜色。
  */
 export const getBackgroundColorByName = (dialectName, dialectInfos) => {
-  const pageSettingData = getLocalPageSettingData();
-  const colorKey = FenQvEnum[pageSettingData.partitionMode].color;
+  const colorKey = FenQvEnum[useStore.getState().pickerPalette].color;
   return dialectName
     ? dialectInfos.find((ele) => ele[JianCheng] === dialectName)?.[colorKey]
     : undefined;
@@ -311,8 +311,7 @@ export const getBackgroundColorByName = (dialectName, dialectInfos) => {
  * @returns {string} 对应的背景颜色。
  */
 export const getBackgroundColorFromItem = (dialectItem) => {
-  const pageSettingData = getLocalPageSettingData();
-  const colorKey = FenQvEnum[pageSettingData.partitionMode].color;
+  const colorKey = FenQvEnum[useStore.getState().pickerPalette].color;
   return dialectItem[colorKey];
 };
 

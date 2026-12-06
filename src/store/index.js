@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { getLocalPageSettingData, setLocalPageSettingData } from "../utils/pageSettings";
 
 /**
  * @typedef {Object} DialectInfo - 代表方言信息的对象。
@@ -60,6 +61,11 @@ export default create(
    * @returns {{ store: Store, setStore: Function<Store> }}
    */
   (set) => ({
+    pickerPalette: getLocalPageSettingData().pickerPalette,
+    setPickerPalette: (pickerPalette) => {
+      setLocalPageSettingData({ ...getLocalPageSettingData(), pickerPalette });
+      set({ pickerPalette });
+    },
     store: {
       dialectInfos: [],
       dialectNames: [],

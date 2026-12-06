@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { Empty, Input } from "antd";
 import { DownOutlined, RightOutlined } from "@ant-design/icons";
 import { sify } from "chinese-conv";
@@ -18,10 +18,8 @@ import {
   ZiRanCun,
   WeiHuRen,
 } from "../../utils/constant";
-import {
-  getLocalPageSettingData,
-  setLocalPageSettingData,
-} from "../../pages/Setting";
+import { getLocalPageSettingData } from "../../utils/pageSettings";
+import useStore from "@/store";
 import { DialectInfo } from "../DialectInfo";
 import { pointVisible, editors, transitions } from "./visibility";
 import styles from "./LanguagePicker.module.less";
@@ -162,14 +160,9 @@ export default function LanguagePicker({
 }) {
   const [detail, setDetail] = useState(null);
   const settings = getLocalPageSettingData();
-  const [palette, setPalette] = useState(settings.pickerPalette);
-  function changePalette(next) {
-    setPalette(next);
-    setLocalPageSettingData({
-      ...getLocalPageSettingData(),
-      pickerPalette: next,
-    });
-  }
+  const palette = useStore((state) => state.pickerPalette);
+  const changePalette = useStore((state) => state.setPickerPalette);
+  const radioGroup = useId();
   const [search, setSearch] = useState("");
   const group =
     options.group ||
@@ -302,7 +295,7 @@ export default function LanguagePicker({
             <label key={key}>
               <input
                 type="radio"
-                name="pickerPalette"
+                name={radioGroup}
                 checked={palette === key}
                 onChange={() => changePalette(key)}
               />

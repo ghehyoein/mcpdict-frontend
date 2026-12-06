@@ -19,7 +19,7 @@ const MapFilter = ({
   onRadioValueChange,
   defaultValue = "",
   onPickerOpenChange,
-  inlinePicker = false,
+  searchAbovePicker = false,
 }) => {
   const { store } = useStore();
   let navigate = useNavigate();
@@ -181,11 +181,10 @@ const MapFilter = ({
         onChange={handleFilterChange}
         onSearch={handleSearch}
         hiddenQueryType
-        inlinePicker={inlinePicker}
       >
-        {inlinePicker && searchInput}
+        {searchAbovePicker && searchInput}
       </Filter>
-      {!inlinePicker && searchInput}
+      {!searchAbovePicker && searchInput}
       <Radio.Group
         optionType="button"
         buttonStyle="solid"

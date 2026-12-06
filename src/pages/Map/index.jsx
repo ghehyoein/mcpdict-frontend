@@ -109,7 +109,7 @@ export default () => {
           }}
         >
           <MapFilter
-            inlinePicker={!isPad}
+            searchAbovePicker={!isPad}
             defaultValue={searchParams.get("q")}
             onSearchResultChange={handleSearchResultChange}
             onRadioValueChange={handleRadioValueChange}
