@@ -1,4 +1,5 @@
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
+import { useSize } from "ahooks";
 import { Empty, Input } from "antd";
 import { DownOutlined, RightOutlined } from "@ant-design/icons";
 import { sify } from "chinese-conv";
@@ -201,8 +202,12 @@ export default function LanguagePicker({
       schemes,
     ],
   );
-  const visible = [];
+  const widthRef = useRef(null);
+  const size = useSize(widthRef);
+  const columns = Math.max(1, Math.min(4, Math.floor(((size?.width || 0) - 12) / 155)));
+  const rows = [];
   function visit(nodes, depth) {
+    let row;
     for (const node of nodes) {
       const children = node.branches
         ? [...node.branches.values()]
@@ -211,8 +216,16 @@ export default function LanguagePicker({
       const unfolded = query
         ? !collapsedMatches.has(node.key)
         : expanded.has(node.key);
-      visible.push({ node, depth, branch, unfolded });
-      if (branch && unfolded) visit(children, depth + 1);
+      // Keep each expanded branch immediately above its own children.
+      if (!row || row.length === columns || (branch && unfolded)) {
+        row = [];
+        rows.push(row);
+      }
+      row.push({ node, depth, branch, unfolded });
+      if (branch && unfolded) {
+        visit(children, depth + 1);
+        row = undefined;
+      }
     }
   }
   visit(tree, 0);
@@ -259,7 +272,7 @@ export default function LanguagePicker({
         : groupOptions;
   return (
     <>
-      <div className={styles.filters}>
+      <div ref={widthRef} className={styles.filters}>
         {Object.entries({ island: "方言岛", history: "历史音" }).map(
           ([key, label]) => (
             <label key={key}>
@@ -365,52 +378,56 @@ export default function LanguagePicker({
           if (!e.nativeEvent.isComposing) onSearch();
         }}
       />
-      {visible.length ? (
+      {rows.length ? (
         <Virtuoso
           key={group + query}
-          style={{ height: Math.min(224, visible.length * 52) }}
-          data={visible}
-          computeItemKey={(_, row) => row.node.key}
-          itemContent={(_, { node, depth, branch, unfolded }) => (
-            <div
-              className={styles.row}
-              style={{ paddingInlineStart: Math.min(depth, 6) * 18 }}
-            >
-              {(multi || node.value) && (
-                <PickerCheckbox
-                  state={selectionState(node)}
-                  label={`选择${node.label}`}
-                  onChange={() => selectRow(node)}
-                />
-              )}
-              <button
-                type="button"
-                className={styles.choice}
-                aria-label={
-                  branch
-                    ? `${unfolded ? "收起" : "展开"}${node.label}`
-                    : `查看${node.label}详情`
-                }
-                aria-expanded={branch ? unfolded : undefined}
-                onClick={() =>
-                  branch
-                    ? toggle(node.key)
-                    : setDetail({
-                        dialectName: node.value,
-                        color: node.color,
-                      })
-                }
-              >
-                {branch && (unfolded ? <DownOutlined /> : <RightOutlined />)}
-                <span
-                  className={node.color ? styles.badge : undefined}
-                  style={{ background: generateColorOrGradient(node.color) }}
+          style={{ height: Math.min(224, rows.length * 52) }}
+          data={rows}
+          computeItemKey={(_, row) => row[0].node.key}
+          itemContent={(_, row) => (
+            <div className={styles.gridRow} style={{ "--columns": columns, paddingInlineStart: Math.min(row[0].depth, 4) * 8 }}>
+              {row.map(({ node, branch, unfolded }) => (
+                <div
+                  className={styles.row}
+                  key={node.key}
                 >
-                  {node.label}
-                  {node.inferred && "*"}
-                </span>
-                {node.members && <small>{node.members.size}</small>}
-              </button>
+                  {(multi || node.value) && (
+                    <PickerCheckbox
+                      state={selectionState(node)}
+                      label={`选择${node.label}`}
+                      onChange={() => selectRow(node)}
+                    />
+                  )}
+                  <button
+                    type="button"
+                    className={styles.choice}
+                    aria-label={
+                      branch
+                        ? `${unfolded ? "收起" : "展开"}${node.label}`
+                        : `查看${node.label}详情`
+                    }
+                    aria-expanded={branch ? unfolded : undefined}
+                    onClick={() =>
+                      branch
+                        ? toggle(node.key)
+                        : setDetail({
+                            dialectName: node.value,
+                            color: node.color,
+                          })
+                    }
+                  >
+                    {branch && (unfolded ? <DownOutlined /> : <RightOutlined />)}
+                    <span
+                      className={node.color ? styles.badge : undefined}
+                      style={{ background: generateColorOrGradient(node.color) }}
+                    >
+                      {node.label}
+                      {node.inferred && "*"}
+                    </span>
+                    {node.members && <small>{node.members.size}</small>}
+                  </button>
+                </div>
+              ))}
             </div>
           )}
         />
@@ -425,7 +442,7 @@ export default function LanguagePicker({
         {multi && (
           <button
             type="button"
-            disabled={!visible.length}
+            disabled={!rows.length}
             onClick={() =>
               onChange([
                 ...new Set([
