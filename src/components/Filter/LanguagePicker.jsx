@@ -2,7 +2,6 @@ import { useId, useMemo, useState } from "react";
 import { Empty, Input } from "antd";
 import { DownOutlined, RightOutlined } from "@ant-design/icons";
 import { sify } from "chinese-conv";
-import { Virtuoso } from "react-virtuoso";
 import { generateColorOrGradient } from "../../utils";
 import {
   JianCheng,
@@ -118,6 +117,22 @@ function pointTree(
     }
   }
   return Array.from(root.values());
+}
+
+// Mount the first batch immediately, even while the popover is animating.
+function PickerList({ rows, children }) {
+  const batchSize = 64;
+  const [limit, setLimit] = useState(batchSize);
+  function loadMore({ currentTarget: list }) {
+    if (limit < rows.length && list.scrollHeight - list.scrollTop - list.clientHeight < 224) {
+      setLimit(count => count + batchSize);
+    }
+  }
+  return (
+    <div className={styles.pointList} onScroll={loadMore}>
+      {rows.slice(0, limit).map(children)}
+    </div>
+  );
 }
 
 function PickerCheckbox({ state, label, onChange, children }) {
@@ -366,13 +381,10 @@ export default function LanguagePicker({
         }}
       />
       {visible.length ? (
-        <Virtuoso
-          key={group + query}
-          style={{ height: Math.min(224, visible.length * 52) }}
-          data={visible}
-          computeItemKey={(_, row) => row.node.key}
-          itemContent={(_, { node, depth, branch, unfolded }) => (
+        <PickerList key={group + query} rows={visible}>
+          {({ node, depth, branch, unfolded }) => (
             <div
+              key={node.key}
               className={styles.row}
               style={{ paddingInlineStart: Math.min(depth, 6) * 18 }}
             >
@@ -413,7 +425,7 @@ export default function LanguagePicker({
               </button>
             </div>
           )}
-        />
+        </PickerList>
       ) : (
         <Empty
           image={Empty.PRESENTED_IMAGE_SIMPLE}
