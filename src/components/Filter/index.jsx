@@ -1,4 +1,6 @@
 import { useRef, useState } from "react";
+import DictionaryField from "./DictionaryField";
+import { WordOptions } from "./WordOptions";
 import Dialog from "../Dialog";
 import { Button, Popover, Radio } from "antd";
 import { DownOutlined } from "@ant-design/icons";
@@ -80,7 +82,7 @@ const queryTypes = [
   { label: "汉字", value: "hanzi", Icon: HanZiSVG },
   { label: "读音", value: "duyin", Icon: DuYinSVG },
   { label: "注释", value: "zhushi", Icon: ZhuShiSVG },
-  { label: "辞典", value: "cidian", Icon: CiDianSVG, disabled: true },
+  { label: "辞典", value: "cidian", Icon: CiDianSVG },
 ];
 
 export function Filter({
@@ -92,8 +94,10 @@ export function Filter({
   single = false,
   hiddenQueryType = false,
   children,
+  directory,
 }) {
-  const { store } = useStore();
+  const { store: charStore } = useStore();
+  const store = directory || charStore;
   const triggerRef = useRef(null);
   const [placement, setPlacement] = useState("bottomLeft");
   function sizeMenu(popup) {
@@ -163,6 +167,10 @@ export function Filter({
   function changeSelection(next) {
     if (mode === "custom") {
       const kept = names.filter((name) => !pointVisible(name, flags));
+      if (directory) {
+        const existing = schemeMembers(schemes, current);
+        kept.push(...existing.filter(name => !directory.wordPoints.has(name)));
+      }
       changeScheme(
         updateSchemeMembers(schemes, current, [...kept, ...next]),
         current,
@@ -228,9 +236,16 @@ export function Filter({
               </span>
             ),
           }))}
-          onChange={(e) => onChange({ ...value, queryType: e.target.value })}
+          onChange={(e) => { setOpen(false); onChange({ ...value, queryType: e.target.value }); }}
         />
       )}
+      {!hiddenQueryType && value.queryType === "cidian" ? (
+        <>
+          <DictionaryField value={value} onChange={next => { setOpen(false); onChange(next); }} names={store.dialectNames} />
+          {(!value.dictionaryField || value.dictionaryField === "詞表") &&
+            <WordOptions {...{ value, onChange, open, setOpen, onSearch, store }} />}
+        </>
+      ) : <>
       <Radio.Group
         aria-label="选择模式"
         value={mode}
@@ -275,6 +290,7 @@ export function Filter({
           <DownOutlined rotate={open ? 180 : 0} />
         </Button>
       </Popover>
+      </>}
     </div>
   );
 }
@@ -300,7 +316,7 @@ export function FilterDialog({
           }
         : {
             ...draft,
-            ...filterDefaultData,
+            ...filterDefaultData, words: undefined, dictionaryField: undefined, readingPoint: undefined,
             dialectName: initialValue.dialectName,
             visibility: undefined,
             pickerOptions: { long: draft.pickerOptions?.long },

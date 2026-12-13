@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from "react";
-import { Empty, Input } from "antd";
+import { Empty, Input, Modal } from "antd";
 import { DownOutlined, RightOutlined } from "@ant-design/icons";
 import { sify } from "chinese-conv";
 import { generateColorOrGradient } from "../../utils";
@@ -53,7 +53,7 @@ function pointTree(
       .filter((v) => v && v !== "/");
     const split = (raw) =>
       String(raw || "")
-        .split("－")
+        .split(/[-－]/)
         .filter(Boolean);
     let paths = [group === "district" ? admin : split(info[group])];
     if (group === "custom") {
@@ -432,7 +432,10 @@ export default function LanguagePicker({
           description="没有匹配的语言点"
         />
       )}
-      {detail && <DialectInfo {...detail} onClose={() => setDetail(null)} />}
+      {detail && store.wordPoints && <Modal open title={detail.dialectName} footer={null} onCancel={() => setDetail(null)}>
+        {store.wordPoints.get(detail.dialectName)?.archives.map(a => <p key={a.source}>{a.source} · {a.count} 条 {a.credit && String(a.credit)}</p>)}
+      </Modal>}
+      {detail && !store.wordPoints && <DialectInfo {...detail} onClose={() => setDetail(null)} />}
       <div className={styles.controls}>
         {multi && (
           <button

@@ -80,7 +80,7 @@ const Index = (props) => {
    * @param {any} value - 要搜索的值。
    */
   const onSearch = async (value) => {
-    navigate('/search?q=' + value);
+    navigate('/search?q=' + encodeURIComponent(value));
   };
 
   const handleShowDialectTable = () => {

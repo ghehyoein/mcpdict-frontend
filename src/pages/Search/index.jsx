@@ -1,5 +1,9 @@
 import React, { useState, useEffect, useRef } from "react";
 import styles from "./index.module.less";
+import WordResults from "./WordResults";
+import { request } from "../../utils/request";
+import { effectiveVisibility } from "../../utils";
+import { pointVisible, hasVisibilityFilter } from "../../components/Filter/visibility";
 import SearchInput from "@/components/SearchInput";
 import LogoBlock from "@/components/LogoBlock";
 // import Skeleton from "@/components/Skeleton";
@@ -51,6 +55,7 @@ const Search = (props) => {
   const [searchData, setSearchData] = useState([]);
 
   const requestId = useRef(0);
+  const [words, setWords] = useState(null);
   const [page, setPage] = useState(null);
   const [loading, setLoading] = useState(false);
   /**
@@ -72,7 +77,7 @@ const Search = (props) => {
     if (needSearch || q === value) {
       searchByType(value);
     } else {
-      navigate(`/search?q=${value}`, { replace: true });
+      navigate(`/search?q=${encodeURIComponent(value)}`, { replace: true });
     }
   };
 
@@ -85,7 +90,9 @@ const Search = (props) => {
   const searchByType = async (value, cursors = [0]) => {
     const id = ++requestId.current;
     if (cursors.length === 1 && cursors[0] === 0) setPage(null);
-    if (!value) {
+    const filterData = getLocalFilterData();
+    if (!value && filterData.queryType !== "cidian") {
+      setWords(null);
       setSearchData([]);
       return;
     }
@@ -93,7 +100,42 @@ const Search = (props) => {
     setLoading(true);
     NProgress.start();
 
-    const filterData = getLocalFilterData();
+    if (filterData.queryType === "cidian") {
+      try {
+        if (filterData.dictionaryField && filterData.dictionaryField !== "詞表") {
+          const { data } = await request({ url: "/words/reference", method: "POST", data: {
+            text: value || "", field: filterData.dictionaryField, point: filterData.readingPoint, offset: cursors.at(-1),
+          } });
+          if (id === requestId.current) {
+            setWords({ entries: data.entries, reference: true });
+            setPage({ cursors, next: data.nextCursor });
+          }
+          return;
+        }
+        const options = filterData.words || {};
+        const mode = options.filterMode || "lang";
+        let points = options.pointSelections?.[mode];
+        if (mode === "custom" && !points) {
+          points = filterData.schemes?.find(s => s.name === filterData.currentScheme)?.names || [];
+        }
+        const flags = effectiveVisibility(options);
+        if (hasVisibilityFilter(flags)) {
+          points ??= (await request({ url: "/words/tables" })).data.map(table => table.point);
+          points = points.filter(name => pointVisible(name, flags));
+        }
+        const { data } = await request({ url: "/words/search", method: "POST",
+          data: { text: value || "", points, offset: cursors.at(-1), byLanguage: Boolean(options.byLanguage) } });
+        if (id !== requestId.current) return;
+        setWords({ entries: data.entries, byLanguage: options.byLanguage, showSpelling: options.showSpelling !== false });
+        setPage({ cursors, next: data.nextCursor });
+      } catch (error) {
+        if (id === requestId.current) { setWords(null); setSearchData([]); setPage(null); message.error("辞典查询失败"); }
+      } finally {
+        if (id === requestId.current) { setLoading(false); NProgress.done(); }
+      }
+      return;
+    }
+    setWords(null);
     // console.log('', JSON.parse(JSON.stringify({
     //   filterData,
     //     'store.dialectCateTree': store.dialectCateTree,
@@ -171,11 +213,12 @@ const Search = (props) => {
     const q = searchParams.get("q");
     // await waitLoadDialectInfos();
     NProgress.start();
-    if (q) {
+    if (q || getLocalFilterData().queryType === "cidian") {
       if (
+        getLocalFilterData().queryType !== "cidian" && (
         !store.dialectInfos ||
         !Array.isArray(store.dialectInfos) ||
-        store.dialectInfos.length === 0
+        store.dialectInfos.length === 0)
       ) {
         console.warn("⚠️ dialectInfos 尚未准备好");
         return;
@@ -183,6 +226,7 @@ const Search = (props) => {
       searchByType(q);
     } else {
       requestId.current++;
+      setWords(null);
       setPage(null);
       setLoading(false);
       setSearchData([]);
@@ -205,7 +249,7 @@ const Search = (props) => {
     }
     eventBus.on('SEARCH_EVENT', handler)
     return () => eventBus.off('SEARCH_EVENT', handler)
-  }, [store])
+  }, [store, searchParams])
 
 
   return (
@@ -233,7 +277,7 @@ const Search = (props) => {
         </nav>
       )}
       <div className={styles.search_content}>
-        {!!searchParams.get("q") && !searchDataIsEmpty(searchData) ? (
+        {words ? (words.entries.length ? <WordResults {...words} /> : <NoData />) : !!searchParams.get("q") && !searchDataIsEmpty(searchData) ? (
           <LeftBox searchData={searchData} />
         ) : (
           <NoData />
