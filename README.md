@@ -147,6 +147,21 @@ npm run build
 
 仅在字音查询结果及辞典的读音候选中提供。模拟发音默认开启，可在设置中关闭后保存。关闭时隐藏播放按钮并停止语音预加载，已有缓存保留。白－沙上古的方括号只在合成时去除，框内音段参与发音，字表原文保持不变。浏览器需要 Web Audio、Web Worker、WebAssembly SIMD 和 DecompressionStream。模型在浏览器里运行，不向语音服务发送查询内容。合成音只用于听辨参考。
 
-- 发布时保留 `dist/ipa/29b5c32/` 的完整内容。服务器按普通静态文件返回 `.bin`，不要额外标记为 gzip 编码。加载需要允许同源 Worker、WASM 和 Worker 内的 blob 模块。
-- 资源已随项目提供。更新模型时用 `python3 scripts/build-ipa.py` 重新生成。该脚本需要 git 和网络，版本与来源见脚本、`public/ipa/29b5c32/LICENSE.txt`。独立合成引擎及其 Worker 采用 GPL-3.0-or-later，相关模型及运行时另见各自声明。
-- 运行 `node tests/voice.test.js` 检查替换播放、缓存与取消行为。
+#### 更新语音资源
+
+- 网页和 iOS 共用 [mcpdict-ipa-tts](https://github.com/ghehyoein/mcpdict-ipa-tts) 的模型、音段与字表处理规则。网页端只负责界面、播放、缓存和浏览器运行环境。
+- 开发、构建需要 Git、Python 3.11+ 和网络。`npm run dev`、`npm run build` 默认拉取原项目 `main`，在构建开始时解析为单个提交。Windows 默认调用 `python`，其他系统默认调用 `python3`，可用环境变量 `PYTHON` 指定解释器。可设置 `IPA_TTS_CACHE` 缓存经过校验的下载文件。
+- 发布时保留完整的 `dist/ipa/`，包括 `current.json`。该文件应禁用 CDN 缓存，版本目录可长期缓存。服务器按普通静态文件返回 `.bin`，不要额外加 gzip 编码。允许同源 Worker、WASM 和 Worker 内的 blob 模块。独立引擎及其 Worker 采用 GPL-3.0-or-later，来源和其他许可见各版本的 `LICENSE.txt`。
+- `node tests/voice.test.js` 检查版本、缓存与播放切换。`python3 tests/test_ipa_build.py` 检查版本切换、回滚与失败保护。
+
+#### 已上线网站自动更新
+
+首次发布新版网页后，将 `scripts/build-ipa.py`、`scripts/ipa-worker.js.in`、`scripts/sync-ipa.sh` 一起放在服务器的非公开目录。用能写网站 `ipa` 目录的普通用户运行。脚本会执行原仓库的构建代码，勿用 root 或带有部署密钥的账号。需要 Git、Python 3.11+、flock、timeout 及到 GitHub、npm、jsDelivr 的网络。
+
+例如在 1Panel 中添加每 30 分钟执行的 Shell 任务。将下面的账号和路径替换为实际值，任务本身已使用网站账号时可省略 `runuser`。
+
+```sh
+runuser -u siteuser -- sh /opt/mcpdict/scripts/sync-ipa.sh /srv/mcpdict/ipa
+```
+
+检查 `/ipa/current.json` 的 `revision` 是否等于原项目 `main` 的提交 SHA。更新只在资源生成并通过校验后切换。刷新网页或重新进入字典后加载新版本，旧音频缓存不会跨版本使用。任务不修改数据库。回滚时暂停计划任务，设置环境变量 `IPA_TTS_REVISION` 为兼容的完整提交 SHA 后执行一次脚本。恢复自动更新前清除该变量。

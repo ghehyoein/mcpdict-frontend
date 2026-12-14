@@ -4,6 +4,7 @@ import { DictionaryVoice } from '../src/pages/Search/voice/player.js';
 
 function setup(t) {
   const player = new DictionaryVoice();
+  player.version = 'a'.repeat(40) + '-' + '0'.repeat(12);
   const requests = [], sounds = [], phases = [];
   globalThis.Worker = class {
     postMessage(request) { requests.push(request); }
@@ -65,27 +66,41 @@ test('leaving the dictionary cancels pending audio and releases the worker', asy
   assert.deepEqual(sounds, []);
 });
 
-test('Baxter–Sagart retains bracketed sounds before cache lookup, without editing display data', async t => {
-  const { player, requests, sounds, play } = setup(t);
-  const reading = { table: '白－沙上古', ipa: 'ni［ŋ］', preferred: '', tones: '{}' };
-  player.play(reading, () => {});
+test('sends original reading to the shared engine and scopes caches to its version', async t => {
+  const { player, requests, play } = setup(t);
+  play('ni［ŋ］', '白－沙上古');
   await player.receive({ ready: true });
-  assert.equal(reading.ipa, 'ni［ŋ］');
-  assert.equal(requests[0].ipa, 'niŋ');
-  await player.receive({ id: 1, wav: new Uint8Array(100) });
-  play('ni[ŋ]', '白－沙上古');
-  assert.equal(requests.length, 1);
-  assert.deepEqual(sounds, [100, 100]);
-  play('ni［ŋ］', '鄭張上古');
-  assert.equal(requests[1].ipa, 'ni［ŋ］');
+  assert.equal(requests[0].ipa, 'ni［ŋ］');
+  const first = await player.diskKey(player.current);
+  const next = await player.diskKey({ ...player.current, version: 'b'.repeat(40) + '-' + '0'.repeat(12) });
+  assert.notEqual(first, next);
 });
 
-test('initial, final, multiple brackets, alternative codas and glosses', async t => {
-  const { player, requests, play } = setup(t);
-  play('［ts］əʔ、ʔi[t]、［k］rə［t］－s、k（r）［ə］m、l̥ˤi［n］ (W dialect)', '白－沙上古');
+test('loads current version once and ignores stale responses after reset', async t => {
+  const { player, play, requests } = setup(t);
+  const version = player.version;
+  player.reset();
+  let resolve;
+  const response = new Promise(done => { resolve = done; });
+  const fetch = t.mock.method(globalThis, 'fetch', () => response);
+  const first = player.prepare();
+  play('a1');
+  assert.equal(fetch.mock.callCount(), 1);
+  player.reset();
+  resolve({ ok: true, json: async () => ({ version }) });
+  await first;
+  assert.equal(player.worker, null);
+  await player.prepare();
+  assert.equal(player.version, version);
+  play('b2');
   await player.receive({ ready: true });
-  assert.equal(requests[0].ipa, 'tsəʔ、ʔit、krət－s、k（r）əm、l̥ˤin (W dialect)');
-  await player.receive({ id: 1, error: true });
-  play('s－［q］ʷi［n|ŋ］－s', '白－沙上古');
-  assert.equal(requests[1].ipa, 's－qʷin－s、s－qʷiŋ－s');
+  assert.equal(requests[0].ipa, 'b2');
+});
+
+test('rejects unexpected worker paths before creating a worker', async t => {
+  const { player } = setup(t);
+  player.reset();
+  t.mock.method(globalThis, 'fetch', async () => ({ ok: true, json: async () => ({ version: '../other' }) }));
+  await player.prepare();
+  assert.equal(player.worker, null);
 });

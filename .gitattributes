@@ -1,0 +1,3 @@
+scripts/sync-ipa.sh text eol=lf
+scripts/ipa-worker.js.in text eol=lf
+scripts/build-ipa.py text eol=lf

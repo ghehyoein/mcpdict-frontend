@@ -1,27 +1,13 @@
+/* global importScripts, ort, loadPyodide */
 // Browser worker adapted from mcpdict-ipa-tts/dev/ipa.html.in (GPL-3.0-or-later).
 // See LICENSE.txt for source revisions and notices.
 const loadFile = self.fetch.bind(self);
 const directory = new URL('./', self.location.href);
 const sessions = {};
-let py, bridge;
+let py;
 
 // Versioned resources are identical for all dialects. Only cache verified bytes.
-const checksums = {
-  "engine.zip": "d5b54ed0c9b0aa3ae104d5e4ae66eda519f886400b363ea0d624dd523f1043fc",
-  "ipa_oral.py.txt": "5eaedf1154acfde74a1cf0c6ba0820b868be846fdd3ae7ffb0dd5d542998d9f9",
-  "ipa_request.py.in.txt": "c19e43c5a809776b0cfeafb29756ae14ab8761e6876a7d9a0b459b4ceaee894c",
-  "ipa2tract_lite.onnx.bin": "b17609c60934df3872dacf37a4122b8f8f7da0311858d43d1690ef72fb547207",
-  "numpy-2.0.2-cp312-cp312-pyodide_2024_0_wasm32.whl.bin": "967509805c92151b77665f44f09fce35e66e859dd1cdf3ef8d1e11cb069b7b58",
-  "ort-wasm-simd-threaded.mjs.bin": "32a41226f3295157304ccc60ef2933f49f3b56b002e2a88caeff0c9c77c2ffba",
-  "ort-wasm-simd-threaded.wasm.bin": "d2ea23e8af7a5bd304137beeea82f8affd741d5e0ca9dbda60e2e5ba77ed9393",
-  "ort.wasm.min.js": "65e09376df69107e881b5c34d2d37aed333a366b6d941073ec518168e269b87d",
-  "pyodide-lock.json.bin": "69064e045724f84eb99c81e2c936f9f222c7a99e9e436b62b57e7bb7b6431028",
-  "pyodide.asm.js": "6b4c90de5b7172873f04f21884d0e9d2274e305fe32116558fe3e4fbe3618d51",
-  "pyodide.asm.wasm.bin": "007877923a6b8a1417a6621ee978afdb3c67f6354c95396d4be2cd61a235633b",
-  "pyodide.js": "b4cb23a53aba19c221659b9fb40a2f18281d685691dc06647fb0afd0681baf98",
-  "python_stdlib.zip.bin": "5341b3529ad940b0a81ce3f7279eb5bc977775c4f6cf03ce3615d00e5a88f1f1",
-  "tract2vox_lite.onnx.bin": "40b7c57ce0f8ac1f6f9fe9b22a2cd61c88a3ca9c3cec6bbaae65d427bd616701"
-};
+const checksums = __CHECKSUMS__;
 const storage = (async () => {
   try { return await self.caches.open('mcpdict-ipa-' + directory.pathname.split('/').filter(Boolean).pop()); }
   catch { return null; }
@@ -34,16 +20,7 @@ function progress() {
   }
 }
 
-const sizes = {
-  "engine.zip": 741206,
-  "ipa2tract_lite.onnx.bin": 7863421,
-  "numpy-2.0.2-cp312-cp312-pyodide_2024_0_wasm32.whl.bin": 3027954,
-  "ort-wasm-simd-threaded.wasm.bin": 2878594,
-  "pyodide.asm.js": 1255688,
-  "pyodide.asm.wasm.bin": 3158299,
-  "python_stdlib.zip.bin": 2322686,
-  "tract2vox_lite.onnx.bin": 6925794
-};
+const sizes = __SIZES__;
 const partSize = 512 * 1024;
 
 async function fetchPart(url, start, end, size) {
@@ -85,9 +62,10 @@ async function downloadLarge(url, size) {
   return new Blob(completed.some(Boolean) ? [completed.find(Boolean)] : parts);
 }
 
-// This immutable repository revision contains the exact bytes in checksums.
+// The optional mirror is only used for byte-identical static dependencies.
 const mirror = 'https://raw.githubusercontent.com/ghehyoein/mcpdict-frontend/63b018ef819c051b9cf345aabbdcfb99e435785d/public/ipa/29b5c32/';
 async function largeResource(name, url) {
+  if (!__MIRRORED__.includes(name)) return downloadLarge(url, sizes[name]);
   try {
     const response = await loadFile(mirror + name, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(15000) });
     if (!response.ok) throw Error('Model mirror unavailable');
@@ -172,17 +150,13 @@ async function initModels() {
 }
 
 async function initReader() {
-  const [runtime, source, oral, request] = await Promise.all([
+  const [runtime, source] = await Promise.all([
     loadPyodide({ indexURL: directory.href, packages: ['numpy'] }),
     resource('engine.zip').then(file => file.arrayBuffer()),
-    resource('ipa_oral.py.txt').then(file => file.text()),
-    resource('ipa_request.py.in.txt').then(file => file.text()),
   ]);
   py = runtime;
-  bridge = request;
   py.unpackArchive(new Uint8Array(source), 'zip', { extractDir: '/engine' });
-  py.runPython("import sys\nsys.path.insert(0, '/engine')\nfrom render import Reader, save\nfrom mcpdict import readings\nr = Reader()");
-  py.runPython(oral + '\ninstall()');
+  py.runPython("import sys\nsys.path.insert(0, '/engine')\nfrom render import Reader, save\nfrom dictionary_voice import synthesize\nr = Reader()");
 }
 
 async function start() {
@@ -202,7 +176,7 @@ async function start() {
     try {
       // Table text is data, never part of the Python program.
       py.globals.set('request_json', JSON.stringify(data));
-      await py.runPythonAsync(bridge);
+      await py.runPythonAsync('await synthesize(r, request_json)');
       const wav = py.FS.readFile('/speech.wav');
       py.FS.unlink('/speech.wav');
       postMessage({ id: data.id, wav }, [wav.buffer]);

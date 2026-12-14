@@ -1,14 +1,3 @@
-// The upstream reader discards uncertain segments. Keep square-bracketed
-// sounds for Baxter–Sagart, leaving round parentheses and glosses to the reader.
-function baxterSagartIPA(raw) {
-  const text = raw.replace(/［/g, '[').replace(/］/g, ']');
-  // 濬 has two possible codas, [n|ŋ]. Read each complete form separately.
-  return text.replace(/[^\s、]+/gu, token => {
-    const pair = token.match(/\[([^[\]|]+)\|([^[\]|]+)\]/u);
-    return pair ? pair.slice(1).map(sound => token.replace(pair[0], sound)).join('、') : token;
-  }).replace(/[[\]]/g, '');
-}
-
 // Match IPAVoice.swift: one synthesis in flight, only the latest tap may play.
 export class DictionaryVoice {
   cache = new Map();
@@ -29,6 +18,8 @@ export class DictionaryVoice {
     clearTimeout(this.timer);
     this.worker?.terminate();
     this.worker = null;
+    this.version = null;
+    this.pendingVersion = null;
     this.ready = false;
     this.current = null;
     this.context?.close().catch(() => {});
@@ -53,10 +44,6 @@ export class DictionaryVoice {
       notify('unsupported');
       return;
     }
-    // Normalize before both cache lookups so an old shortened clip cannot win.
-    if (request.table === '白－沙上古') {
-      request = { ...request, ipa: baxterSagartIPA(request.ipa) };
-    }
     const job = { request, notify, key: JSON.stringify(request), id: ++this.serial };
     this.active = job;
     try {
@@ -69,20 +56,46 @@ export class DictionaryVoice {
         return;
       }
       notify(this.ready ? 'synthesizing' : 'loading');
-      if (globalThis.caches) {
-        this.restore(job);
-      } else {
-        this.prepare();
-        this.drain();
-      }
+      this.withVersion(() => {
+        if (job !== this.active) return;
+        job.version = this.version;
+        if (globalThis.caches) this.restore(job);
+        else { this.prepare(); this.drain(); }
+      });
     } catch {
       this.fail();
     }
   }
 
+  // Resolve once per dictionary session, before opening a cache or a worker.
+  withVersion(run) {
+    if (this.version) return run();
+    if (!this.pendingVersion) {
+      this.timeout(20000);
+      this.pendingVersion = fetch('/ipa/current.json', { cache: 'no-store' })
+        .then(response => {
+          if (!response.ok) throw Error('Missing IPA version');
+          return response.json();
+        })
+        .then(({ version }) => {
+          if (typeof version !== 'string' || !/^[a-f0-9]{40}-[a-f0-9]{12}$/.test(version)) {
+            throw Error('Invalid IPA version');
+          }
+          return version;
+        });
+    }
+    const pending = this.pendingVersion;
+    return pending.then(version => {
+      if (this.pendingVersion !== pending) return;
+      this.version = version;
+      run();
+    }).catch(() => { if (this.pendingVersion === pending) this.fail(); });
+  }
+
   prepare() {
+    if (!this.version) return this.withVersion(() => this.prepare());
     if (!this.worker) {
-      const worker = new Worker('/ipa/29b5c32/worker.js?cache=2');
+      const worker = new Worker('/ipa/' + this.version + '/worker.js');
       this.worker = worker;
       this.timeout(180000);
       worker.onerror = () => { if (worker === this.worker) this.fail(); };
@@ -94,14 +107,14 @@ export class DictionaryVoice {
 
   async diskKey(job) {
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(job.key));
-    return '/ipa/generated/29b5c32/' + Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, '0')).join('');
+    return '/ipa/generated/' + job.version + '/' + Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, '0')).join('');
   }
 
   async restore(job) {
     job.checking = true;
     try {
       const key = await this.diskKey(job);
-      const cache = await caches.open('mcpdict-wav-29b5c32');
+      const cache = await caches.open('mcpdict-wav-' + job.version);
       const hit = await cache.match(key);
       if (hit && this.active === job) {
         const audio = await this.context.decodeAudioData(await hit.arrayBuffer());
@@ -116,7 +129,7 @@ export class DictionaryVoice {
 
   async save(job, wav) {
     try {
-      const cache = await caches.open('mcpdict-wav-29b5c32');
+      const cache = await caches.open('mcpdict-wav-' + job.version);
       await cache.put(await this.diskKey(job), new Response(wav));
       const keys = await cache.keys();
       for (const expired of keys.slice(0, Math.max(0, keys.length - 128))) await cache.delete(expired);
