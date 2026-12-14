@@ -34,22 +34,78 @@ function progress() {
   }
 }
 
+const sizes = {
+  "engine.zip": 741206,
+  "ipa2tract_lite.onnx.bin": 7863421,
+  "numpy-2.0.2-cp312-cp312-pyodide_2024_0_wasm32.whl.bin": 3027954,
+  "ort-wasm-simd-threaded.wasm.bin": 2878594,
+  "pyodide.asm.js": 1255688,
+  "pyodide.asm.wasm.bin": 3158299,
+  "python_stdlib.zip.bin": 2322686,
+  "tract2vox_lite.onnx.bin": 6925794
+};
+const partSize = 512 * 1024;
+
+async function fetchPart(url, start, end, size) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const response = await loadFile(url, {
+        headers: { Range: `bytes=${start}-${end}` },
+        cache: 'no-store',
+        signal: AbortSignal.timeout(60000),
+      });
+      if (!response.ok) throw Error('Voice download HTTP ' + response.status);
+      const bytes = await response.arrayBuffer();
+      if (response.status === 200 && bytes.byteLength === size) return bytes;
+      if (response.status !== 206 || response.headers.get('Content-Range') !== `bytes ${start}-${end}/${size}` ||
+          bytes.byteLength !== end - start + 1) throw Error('Incomplete voice download');
+      progress();
+      return bytes;
+    } catch (error) {
+      if (attempt >= 3) throw error;
+      await new Promise(resolve => setTimeout(resolve, 250 * 2 ** attempt));
+    }
+  }
+}
+
+async function downloadLarge(url, size) {
+  const parts = [];
+  let offset = 0;
+  async function next() {
+    while (offset < size) {
+      const start = offset;
+      offset += partSize;
+      const end = Math.min(start + partSize, size) - 1;
+      const part = await fetchPart(url, start, end, size);
+      if (part.byteLength === size) { offset = size; return part; }
+      parts[start / partSize] = part;
+    }
+  }
+  const completed = await Promise.all([next(), next()]);
+  return new Blob(completed.some(Boolean) ? [completed.find(Boolean)] : parts);
+}
+
 async function resource(name) {
   const url = new URL(name, directory);
   const cache = await storage;
   const saved = await cache?.match(url).catch(() => null);
   if (saved) { progress(); return saved; }
-  const result = await loadFile(url, { cache: 'force-cache' });
-  if (!result.ok) throw Error('Missing voice resource: ' + name);
-  const reader = result.body.getReader();
-  const chunks = [];
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
-    progress();
+  let body;
+  if (sizes[name] && typeof AbortSignal.timeout === 'function') {
+    body = await downloadLarge(url, sizes[name]);
+  } else {
+    let error;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const response = await loadFile(url, { cache: attempt ? 'reload' : 'force-cache' });
+        if (!response.ok) throw Error('Missing voice resource: ' + name);
+        body = await response.blob();
+        progress();
+        break;
+      } catch (cause) { error = cause; }
+    }
+    if (!body) throw error;
   }
-  const body = new Blob(chunks, { type: result.headers.get('Content-Type') || 'application/octet-stream' });
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', await body.arrayBuffer()));
   const hash = Array.from(digest, b => b.toString(16).padStart(2, '0')).join('');
   if (hash !== checksums[name]) throw Error('Invalid voice resource: ' + name);
