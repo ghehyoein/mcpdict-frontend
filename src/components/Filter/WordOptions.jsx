@@ -36,7 +36,10 @@ export function WordOptions({ value, onChange, store, ...actions }) {
   const names = directory.dialectInfos.map(info => info.簡稱);
   const mode = settings.filterMode;
   const selections = { ...settings.pointSelections };
-  selections[mode] ??= mode === "custom" ? (value.schemes?.find(s => s.name === value.currentScheme)?.names || []).filter(n => names.includes(n)) : names;
+  const defaults = mode === "custom"
+    ? value.schemes?.find(s => s.name === value.currentScheme)?.names || []
+    : names;
+  selections[mode] = (selections[mode] ?? defaults).filter(name => directory.wordPoints.has(name));
   return <>
     <div>
       <Checkbox checked={Boolean(settings.byLanguage)} onChange={e => onChange({ ...value, words: { ...settings, byLanguage: e.target.checked } })}>按语言显示</Checkbox>
