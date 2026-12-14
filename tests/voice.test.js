@@ -64,3 +64,28 @@ test('leaving the dictionary cancels pending audio and releases the worker', asy
   assert.equal(player.worker, null);
   assert.deepEqual(sounds, []);
 });
+
+test('Baxter–Sagart retains bracketed sounds before cache lookup, without editing display data', async t => {
+  const { player, requests, sounds, play } = setup(t);
+  const reading = { table: '白－沙上古', ipa: 'ni［ŋ］', preferred: '', tones: '{}' };
+  player.play(reading, () => {});
+  await player.receive({ ready: true });
+  assert.equal(reading.ipa, 'ni［ŋ］');
+  assert.equal(requests[0].ipa, 'niŋ');
+  await player.receive({ id: 1, wav: new Uint8Array(100) });
+  play('ni[ŋ]', '白－沙上古');
+  assert.equal(requests.length, 1);
+  assert.deepEqual(sounds, [100, 100]);
+  play('ni［ŋ］', '鄭張上古');
+  assert.equal(requests[1].ipa, 'ni［ŋ］');
+});
+
+test('initial, final, multiple brackets, alternative codas and glosses', async t => {
+  const { player, requests, play } = setup(t);
+  play('［ts］əʔ、ʔi[t]、［k］rə［t］－s、k（r）［ə］m、l̥ˤi［n］ (W dialect)', '白－沙上古');
+  await player.receive({ ready: true });
+  assert.equal(requests[0].ipa, 'tsəʔ、ʔit、krət－s、k（r）əm、l̥ˤin (W dialect)');
+  await player.receive({ id: 1, error: true });
+  play('s－［q］ʷi［n|ŋ］－s', '白－沙上古');
+  assert.equal(requests[1].ipa, 's－qʷin－s、s－qʷiŋ－s');
+});

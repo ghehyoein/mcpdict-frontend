@@ -4,6 +4,7 @@ const defaultPageSettingData = {
   partitionMode: DiTuJiErFenQv,
   toneType: 'baSheng', // 老的值 toneType: 'baShengShuZi',
   tonePitchType: 'curve',
+  voiceEnabled: true,
   searchPageFormat: 'labelList',
   longSearchPageFormat: 8,
   mapPageMarkerSize: 'small'

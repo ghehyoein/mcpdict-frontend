@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import styles from "./index.module.less";
 import { voice } from "./voice/player";
+import { VoiceEnabled, useVoiceEnabled } from "./voice/setting";
 import WordResults from "./WordResults";
 import { request } from "../../utils/request";
 import { effectiveVisibility } from "../../utils";
@@ -55,7 +56,9 @@ const Search = (props) => {
   const [searchParams] = useSearchParams();
   const [searchData, setSearchData] = useState([]);
 
+  const voiceEnabled = useVoiceEnabled();
   useEffect(() => {
+    if (!voiceEnabled) return;
     const warm = () => {
       if (!document.hidden && !navigator.connection?.saveData) {
         try { voice.prepare(); } catch { /* Retry when the user requests playback. */ }
@@ -69,7 +72,7 @@ const Search = (props) => {
       document.removeEventListener('visibilitychange', onVisibility);
       voice.reset();
     };
-  }, []);
+  }, [voiceEnabled]);
 
   const requestId = useRef(0);
   const [words, setWords] = useState(null);
@@ -273,7 +276,7 @@ const Search = (props) => {
 
 
   return (
-    <>
+    <VoiceEnabled.Provider value={voiceEnabled}>
       {
         !isMobile &&
         (
@@ -303,7 +306,7 @@ const Search = (props) => {
           <NoData />
         )}
       </div>
-    </>
+    </VoiceEnabled.Provider>
   );
 };
 

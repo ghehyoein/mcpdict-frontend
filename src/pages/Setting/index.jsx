@@ -3,7 +3,7 @@ import styles from './index.module.less'
 import { AppstoreOutlined, ClearOutlined, MailOutlined, SaveOutlined, SettingOutlined } from '@ant-design/icons';
 import { Menu } from 'antd';
 import { Button, Checkbox, Form, Input } from 'antd';
-import { Radio } from 'antd';
+import { Radio, Switch } from 'antd';
 import { getLocalPageSettingData, setLocalPageSettingData } from '../../utils/pageSettings';
 export { getLocalPageSettingData, setLocalPageSettingData } from '../../utils/pageSettings';
 import { useEffect } from 'react';
@@ -18,8 +18,11 @@ export default () => {
   const isPad = usePad()
 
   const handleFinish = (values) => {
-    setLocalPageSettingData({ ...getLocalPageSettingData(), ...values })
-    message.success('设置成功')
+    if (setLocalPageSettingData({ ...getLocalPageSettingData(), ...values })) {
+      message.success('设置成功')
+    } else {
+      message.error('设置未保存，请检查浏览器存储权限')
+    }
   };
 
   const handleClearPageCache = async () => {
@@ -127,6 +130,10 @@ export default () => {
               value: 'hidden',
             }
             ]} />
+        </Form.Item>
+        <Form.Item label="模拟发音" name="voiceEnabled" valuePropName="checked" required
+          extra="关闭后隐藏字典里的播放按钮，并停止预加载语音资源。">
+          <Switch checkedChildren="开" unCheckedChildren="关" />
         </Form.Item>
         <Divider></Divider>
         {/* <Form.Item

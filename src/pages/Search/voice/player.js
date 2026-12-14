@@ -1,3 +1,14 @@
+// The upstream reader discards uncertain segments. Keep square-bracketed
+// sounds for Baxter–Sagart, leaving round parentheses and glosses to the reader.
+function baxterSagartIPA(raw) {
+  const text = raw.replace(/［/g, '[').replace(/］/g, ']');
+  // 濬 has two possible codas, [n|ŋ]. Read each complete form separately.
+  return text.replace(/[^\s、]+/gu, token => {
+    const pair = token.match(/\[([^[\]|]+)\|([^[\]|]+)\]/u);
+    return pair ? pair.slice(1).map(sound => token.replace(pair[0], sound)).join('、') : token;
+  }).replace(/[[\]]/g, '');
+}
+
 // Match IPAVoice.swift: one synthesis in flight, only the latest tap may play.
 export class DictionaryVoice {
   cache = new Map();
@@ -41,6 +52,10 @@ export class DictionaryVoice {
     if (!request.ipa.trim() || new TextEncoder().encode(request.ipa).length > 8192) {
       notify('unsupported');
       return;
+    }
+    // Normalize before both cache lookups so an old shortened clip cannot win.
+    if (request.table === '白－沙上古') {
+      request = { ...request, ipa: baxterSagartIPA(request.ipa) };
     }
     const job = { request, notify, key: JSON.stringify(request), id: ++this.serial };
     this.active = job;

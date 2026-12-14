@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
+import { VoiceEnabled } from './setting';
 import { message } from 'antd';
 import { LoadingOutlined } from '@ant-design/icons';
 import { voice } from './player';
@@ -6,6 +7,7 @@ import styles from './PlayButton.module.less';
 
 export default function PlayButton({ table, ipa, preferred = '', tones }) {
   const [phase, setPhase] = useState('idle');
+  if (!useContext(VoiceEnabled)) return null;
   const busy = phase === 'loading' || phase === 'synthesizing';
   const label = '播放模拟发音';
   function play(event) {
