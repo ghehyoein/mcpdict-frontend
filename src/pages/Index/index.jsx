@@ -1,17 +1,18 @@
 import React, { useEffect, useState } from 'react';
+import badgeStyles from "@/components/AutoFitText/index.module.less";
 import Book from "@/components/Book";
 import SearchInput from "@/components/SearchInput";
 import logo from '@/assets/webp/logo.webp';
 import styles from "./index.module.less";
 import { useNavigate } from "react-router";
-import { Divider, Skeleton, Tree } from 'antd';
+import { Divider, Skeleton, Table, Tree } from 'antd';
 import { request } from '../../utils/request';
 import WordPointDetails from '../../components/Filter/WordPointDetails';
 import useStore from '@/store';
 import { JianCheng } from '../../utils/constant';
 import { showDialectInfo } from '../../components/DialectInfo';
 import CollapsibleContent from './components/CollapsibleContent';
-import { getBackgroundColorFromItem, isApple, logoLargeUrl, isSafari } from '../../utils';
+import { generateColorOrGradient, getBackgroundColorFromItem, isApple, logoLargeUrl, isSafari } from '../../utils';
 import { ProjectOutlined } from '@ant-design/icons'
 import Dialog from '../../components/Dialog';
 import DialectTable from './components/DialectTable';
@@ -92,12 +93,23 @@ const Index = (props) => {
   const wordCatalog = compact => <section aria-label="词表" style={{ width: '100%' }}>
     <Divider>词表{tables.length > 0 && `（${tables.length}）`}</Divider>
     {catalogError && <button type="button" onClick={() => setAttempt(a => a + 1)}>重新加载词表</button>}
-    {tables.map(table => <button key={table.source + '/' + table.point} type="button"
+    {compact ? <Table size="small" pagination={false} scroll={{ y: 500 }}
+      dataSource={tables} rowKey={table => table.source + '/' + table.point}
+      columns={[
+        { title: '語言', dataIndex: 'point',
+          filters: tables.map(table => ({ text: table.point, value: table.point })),
+          filterSearch: true, onFilter: (value, table) => table.point === value,
+          render: (point, table) => <button type="button" aria-label={`查看${point}词表详情`}
+            className={badgeStyles.auto_fit_text}
+            style={{ border: 0, background: generateColorOrGradient(colorFor(table)) }}
+            onClick={() => setSelectedTable(table)}>{point}</button> },
+        { title: '词条数', dataIndex: 'count', align: 'right', sorter: (a, b) => a.count - b.count }
+      ]} /> : tables.map(table => <button key={table.source + '/' + table.point} type="button"
       aria-label={`${table.point}词表，${table.count} 条`}
       onClick={() => setSelectedTable(table)}
-      className={compact ? undefined : styles.book_item}
-      style={compact ? { margin: 4, cursor: 'pointer' } : { border: 0, background: 'transparent', padding: 0, cursor: 'pointer' }}>
-      {compact ? `${table.point}（${table.count} 条）` : <Book name={table.point} color={colorFor(table)} />}
+      className={styles.book_item}
+      style={{ border: 0, background: 'transparent', padding: 0, cursor: 'pointer' }}>
+      <Book name={table.point} color={colorFor(table)} />
     </button>)}
   </section>;
   const [openTableDialog, setOpenTableDialog] = useState(false)
