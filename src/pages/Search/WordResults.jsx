@@ -7,7 +7,7 @@ export default function WordResults({ entries, byLanguage, showSpelling, referen
       <li key={JSON.stringify([point, head, ipa, spelling, note, field])}>
         <strong>{byLanguage ? point : head}</strong>{" "}
         <span>{byLanguage ? head : point}</span>
-        <small>{reference ? bookTitles[field] : sources.split(",").join(" · ")}</small>
+        <small>{reference ? bookTitles[field] : sources.split(",").filter(source => source !== "MCPDict").join(" · ")}</small>
         {ipa && <div>{ipa}</div>}
         {showSpelling && spelling && <div>{spelling}</div>}
         {note && <div>{note}</div>}
