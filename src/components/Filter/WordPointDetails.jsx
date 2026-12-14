@@ -1,20 +1,37 @@
-import { Descriptions, Modal } from "antd";
-import useStore from "@/store";
-import { DialectInfo } from "../DialectInfo";
+import { Modal } from "antd";
 
-export default function WordPointDetails({ dialectName, metadata, color, onClose }) {
-  const hasCharTable = useStore(state => state.store.dialectInfos.some(info => info.簡稱 === dialectName));
-  if (hasCharTable) return <DialectInfo dialectName={dialectName} color={color} onClose={onClose} />;
+const fields = [
+  ["地點"], ["經緯度"], ["地圖集二分區"], ["音典分區"], ["音典過渡分區"], ["詞條數"],
+  ["作者"], ["錄入人"], ["維護人"], ["版本"], ["文件名"], ["詞表來源", "來源", "字表來源"],
+  ["參考文獻"], ["補充閲讀"], ["發音合作人"], ["詞表修改情況", "字表修改情況"],
+  ["詞表品質", "字表品質"], ["詞表品質説明", "詞表品質說明", "字表品質説明"]
+];
 
-  const fields = metadata && [
-    ["语言", metadata.語言], ["地点", metadata.地點], ["经纬度", metadata.經緯度],
-    ["地图集二分区", metadata.地圖集二分區], ["音典分区", metadata.音典分區],
-    ["录入人", metadata.錄入人], ["维护人", metadata.維護人],
-    ["词表来源", metadata.詞表來源 || metadata.來源 || metadata.字表來源],
-    ["参考文献", metadata.參考文獻]
-  ];
-  return <Modal open title={dialectName} footer={null} onCancel={onClose}>
-    {fields ? <Descriptions column={1} items={fields.filter(([, v]) => v && v !== "/")
-      .map(([label, value]) => ({ key: label, label, children: String(value) }))} /> : <p>语言点资料暂未载入。</p>}
+export default function WordPointDetails({ dialectName, metadata, count, onClose }) {
+  const first = keys => keys.map(key => String(metadata?.[key] ?? "").trim())
+    .find(value => value && value !== "/");
+  const name = first(["語言", "詞表語言"]) || dialectName;
+  const explanation = first(["詞表說明", "詞表説明", "词表说明", "說明", "説明", "说明"]);
+  const filename = first(["文件名"]);
+  const revision = first(["sourceRevision"]);
+  const source = filename && /^[0-9a-f]{40}$/i.test(revision || "")
+    ? `https://raw.githubusercontent.com/osfans/MCPDict/${revision}/wordtools/tables/data/${encodeURIComponent(filename)}` : null;
+  return <Modal open title={name} onCancel={onClose} footer={source &&
+    <a href={source} target="_blank" rel="noreferrer">查看完整詞表</a>}>
+    {metadata ? <div style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+      <div><b>名稱：</b>{name}</div>
+      {fields.map(keys => {
+        const [label] = keys;
+        let value = label === "詞條數" ? count : first(keys);
+        if (value == null || value === "") return null;
+        if (label.endsWith("分區") && label !== "音典分區") value = value.split(",")[0].trim();
+        const url = first(keys.map(key => key + "網址")) || (label === "文件名" && source);
+        return <div key={label} style={label === "作者" ? { marginTop: 12 } : undefined}>
+          <b>{label}：</b>{/^https?:\/\//i.test(url || "")
+            ? <a href={url} target="_blank" rel="noreferrer">{value}</a> : value}
+        </div>;
+      })}
+      {explanation && <p>{explanation}</p>}
+    </div> : <p>词表资料暂未载入。</p>}
   </Modal>;
 }
