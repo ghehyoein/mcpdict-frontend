@@ -1,5 +1,5 @@
 // Browser worker adapted from mcpdict-ipa-tts/dev/ipa.html.in (GPL-3.0-or-later).
-// See LICENSE.txt for source revisions and notices. Only fetch our own assets.
+// See LICENSE.txt for source revisions and notices.
 const loadFile = self.fetch.bind(self);
 const directory = new URL('./', self.location.href);
 const sessions = {};
@@ -85,6 +85,20 @@ async function downloadLarge(url, size) {
   return new Blob(completed.some(Boolean) ? [completed.find(Boolean)] : parts);
 }
 
+// This immutable repository revision contains the exact bytes in checksums.
+const mirror = 'https://raw.githubusercontent.com/ghehyoein/mcpdict-frontend/63b018ef819c051b9cf345aabbdcfb99e435785d/public/ipa/29b5c32/';
+async function largeResource(name, url) {
+  try {
+    const response = await loadFile(mirror + name, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(15000) });
+    if (!response.ok) throw Error('Model mirror unavailable');
+    const blob = await response.blob();
+    if (blob.size !== sizes[name]) throw Error('Incomplete model mirror response');
+    return blob;
+  } catch {
+    return downloadLarge(url, sizes[name]);
+  }
+}
+
 async function resource(name) {
   const url = new URL(name, directory);
   const cache = await storage;
@@ -92,7 +106,7 @@ async function resource(name) {
   if (saved) { progress(); return saved; }
   let body;
   if (sizes[name] && typeof AbortSignal.timeout === 'function') {
-    body = await downloadLarge(url, sizes[name]);
+    body = await largeResource(name, url);
   } else {
     let error;
     for (let attempt = 0; attempt < 3; attempt++) {
