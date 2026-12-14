@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react";
 import styles from './index.module.less';
 import { copy, generateColorOrGradient, getBackgroundColorFromItem, loadScript } from "../../utils";
-import { JianCheng, JingWeiDu } from "../../utils/constant";
+import { JianCheng } from "../../utils/constant";
+import { mapPoint, switchCenter } from "../../utils/coordinates";
 import { showDialectInfo } from "../DialectInfo";
 import useStore from "@/store";
 import { useState } from "react";
@@ -105,9 +106,12 @@ export default function MapTiler({ dialectInfos, style }) {
   // 切换地图样式
   const switchMapStyle = (styleName) => {
     if (mapRef.current && mapRef.current.isStyleLoaded()) {
+      const { lng, lat } = mapRef.current.getCenter();
+      const center = switchCenter([lng, lat], currentMapStyle, styleName, dialectInfos);
       setCurrentMapStyle(styleName);
       const newStyle = mapStyle(styleName);
       mapRef.current.setStyle(newStyle);
+      if (center[0] !== lng || center[1] !== lat) mapRef.current.setCenter(center);
       
       // 保存用户选择到 localStorage
       localStorage.setItem('mapStyle', styleName);
@@ -119,10 +123,9 @@ export default function MapTiler({ dialectInfos, style }) {
   };
 
   const makeDialectMarker = dialectItem => {
-    const [longitude, latitude] = dialectItem[JingWeiDu].split(',')
-    if (!latitude || !longitude) {
-      return
-    }
+    const point = mapPoint(dialectItem, currentMapStyle);
+    if (!point) return;
+    const [longitude, latitude] = point;
     const markerDOM = document.createElement('div')
     const backgroundColor = generateColorOrGradient(getBackgroundColorFromItem(dialectItem))
 
@@ -239,38 +242,21 @@ export default function MapTiler({ dialectInfos, style }) {
     const markers = (dialectInfos || []).map(makeDialectMarker).filter(Boolean);
     markers.forEach(marker => marker.addTo(mapRef.current));
     return () => markers.forEach(marker => marker.remove());
-  }, [dialectInfos, mapReady, palette]);
+  }, [dialectInfos, mapReady, palette, currentMapStyle]);
 
+  // Fit only a new search. Switching tiles preserves the user's zoom and pan.
+  const fitted = useRef(null);
   useEffect(() => {
-    if (mapReady && dialectInfos?.length) {
-      // 计算地图中心点和缩放级别
-      try {
-        const coordinates = dialectInfos
-          .map(item => {
-            const [longitude, latitude] = item[JingWeiDu].split(',')
-            if (latitude && longitude) {
-              return [parseFloat(latitude), parseFloat(longitude)]
-            }
-            return null
-          })
-          .filter(coord => coord !== null)
-
-        if (coordinates.length > 0) { 
-          const { center, zoom } = calculateDenseMapCenterAndZoom(coordinates)
-          // 调整地图视图
-          mapRef.current.flyTo({
-            center: [center[1], center[0]], // 注意：maplibre 使用 [lng, lat] 格式
-            zoom: zoom,
-            duration: 1000 // 1秒的动画时间
-          })
-        }
-      } catch (error) {
-        console.error('计算地图中心点和缩放级别失败：', error)
-      }
-    }
-  }, [dialectInfos, mapReady]);
-
-
+    if (!mapReady || fitted.current === dialectInfos) return;
+    fitted.current = dialectInfos;
+    const coordinates = (dialectInfos || [])
+      .map(item => mapPoint(item, currentMapStyle))
+      .filter(Boolean)
+      .map(([lng, lat]) => [lat, lng]);
+    if (!coordinates.length) return;
+    const { center, zoom } = calculateDenseMapCenterAndZoom(coordinates);
+    mapRef.current.flyTo({ center: [center[1], center[0]], zoom, duration: 1000 });
+  }, [dialectInfos, mapReady, currentMapStyle]);
 
   return (
     <div style={{ width: '100%', height: '100%', position: 'relative' }}>

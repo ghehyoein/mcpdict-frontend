@@ -145,6 +145,7 @@ const Layout = (props) => {
             [CanKaoWenXian]: item[21], // [21] 參考文獻
             [BuChongYueDu]: item[22], // [22] 補充閲讀
             [YinXiShuoMing]: item[23], // [23] 音系說明
+            coordinateSystem: item[24] || "BD09",
           }
         })
         .filter(item => item[DiTuJiErYanSe] || item[YinDianYanSe])

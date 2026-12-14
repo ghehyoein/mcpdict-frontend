@@ -18,12 +18,15 @@ export function WordOptions({ value, onChange, store, ...actions }) {
     const points = new Map();
     for (const { point, metadata: m, source, count } of tables || []) {
       if (!points.has(point)) {
+        const dialect = reference.get(point);
         points.set(point, {
           ...m, 地圖集二分區: m.地圖集二分區 || m.atlas_region || "未分类",
           音典分區: m.音典分區 || m.yindian_region || "未分类",
           省: m.省 || m.province, 市: m.市 || m.city, 縣: m.縣 || m.county,
           鎮: m.鎮 || m.town, 村: m.村 || m.administrative_village, 自然村: m.自然村 || m.natural_village,
-          ...reference.get(point), 簡稱: point, wordMetadata: m, wordCount: count, archives: [],
+          ...dialect, 經緯度: dialect?.經緯度 || m.經緯度,
+          coordinateSystem: dialect?.經緯度 ? dialect.coordinateSystem : m.coordinateSystem,
+          簡稱: point, wordMetadata: m, wordCount: count, archives: [],
         });
       }
       points.get(point).archives.push({ source, count, credit: m.vocabulary_source || m.詞表來源 || m.來源 || m.字表來源 || m.網站 });

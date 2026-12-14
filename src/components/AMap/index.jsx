@@ -5,7 +5,8 @@ import AMapLoader from "@amap/amap-jsapi-loader";
 import { Button } from "antd";
 import { message } from "antd";
 import { copy, generateColorOrGradient, getBackgroundColorFromItem } from "../../utils";
-import { JianCheng, JingWeiDu } from "../../utils/constant";
+import { JianCheng } from "../../utils/constant";
+import { mapPoint } from "../../utils/coordinates";
 import { showDialectInfo } from "../DialectInfo";
 import { useAsyncEffect } from "ahooks";
 import { useState } from "react";
@@ -104,10 +105,9 @@ export default function Amap({ dialectInfos, style }) {
   };
 
   const makeDialectMarker = dialectItem => {
-    const [longitude, latitude] = dialectItem[JingWeiDu].split(',')
-    if (!latitude && !latitude) {
-      return
-    }
+    const point = mapPoint(dialectItem, 'gaode');
+    if (!point) return;
+    const [longitude, latitude] = point;
     const markerDOM = document.createElement('div')
     const backgroundColor = generateColorOrGradient(getBackgroundColorFromItem(dialectItem))
 
@@ -233,7 +233,7 @@ export default function Amap({ dialectInfos, style }) {
           console.error('marker移除失败：', error)
         }
       })
-      const newMarkerList = dialectInfos.map(item => makeDialectMarker(item)).filter(item => item)
+      const newMarkerList = (dialectInfos || []).map(item => makeDialectMarker(item)).filter(item => item)
       setMarkerList(newMarkerList)
       // console.log('markerList', newMarkerList)
       newMarkerList.forEach(marker => {

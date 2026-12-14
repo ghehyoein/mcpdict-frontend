@@ -66,7 +66,9 @@ export const DialectInfo = (props) => {
 
   const descriptionItems = [
     { key: 'YuYan', label: '地点', children: loading ? <SkeletonBlock /> : <div dangerouslySetInnerHTML={{ __html: dialectInfo?.[YuYan] }} /> },
-    { key: 'JingWeiDu', label: '经纬度', children: loading ? <SkeletonBlock /> : <div dangerouslySetInnerHTML={{ __html: dialectInfo?.[JingWeiDu] }} /> },
+    { key: 'JingWeiDu', label: '经纬度', children: loading ? <SkeletonBlock /> : dialectInfo?.[JingWeiDu] && (
+      <span>{dialectInfo[JingWeiDu]}（{dialectInfo.coordinateSystem === 'WGS84' ? 'WGS-84' : 'BD-09'}）</span>
+    ) },
     { key: 'LuRuRen', label: '录入人', children: loading ? <SkeletonBlock /> : <div dangerouslySetInnerHTML={{ __html: dialectInfo?.[LuRuRen] }} /> },
     { key: 'WeiHuRen', label: '维护人', children: loading ? <SkeletonBlock /> : <div dangerouslySetInnerHTML={{ __html: dialectInfo?.[WeiHuRen] }} /> },
     { key: 'LaiYuan', label: '来源', children: loading ? <SkeletonBlock /> : <div dangerouslySetInnerHTML={{ __html: replaceLaiYuanATag(dialectInfo?.[LaiYuan]) }} /> },

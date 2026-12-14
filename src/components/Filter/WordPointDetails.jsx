@@ -24,6 +24,9 @@ export default function WordPointDetails({ dialectName, metadata, count, onClose
         const [label] = keys;
         let value = label === "詞條數" ? count : first(keys);
         if (value == null || value === "") return null;
+        if (label === "經緯度" && metadata.coordinateSystem) {
+          value += metadata.coordinateSystem === "WGS84" ? "（WGS-84）" : "（BD-09）";
+        }
         if (label.endsWith("分區") && label !== "音典分區") value = value.split(",")[0].trim();
         const url = first(keys.map(key => key + "網址")) || (label === "文件名" && source);
         return <div key={label} style={label === "作者" ? { marginTop: 12 } : undefined}>

@@ -59,6 +59,7 @@ const DialectMap = ({
     }
     
     <Amap
+      dialectInfos={store.dialectInfos}
       style={{
         width: '100%',
         // height: '600px',
