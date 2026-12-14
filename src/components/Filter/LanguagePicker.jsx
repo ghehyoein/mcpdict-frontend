@@ -433,7 +433,7 @@ export default function LanguagePicker({
           description="没有匹配的语言点"
         />
       )}
-      {detail && store.wordPoints && <WordPointDetails {...detail} metadata={store.wordPoints.get(detail.dialectName)}
+      {detail && store.wordPoints && <WordPointDetails {...detail} metadata={store.wordPoints.get(detail.dialectName)?.wordMetadata} count={store.wordPoints.get(detail.dialectName)?.wordCount}
         onClose={() => setDetail(null)} />}
       {detail && !store.wordPoints && <DialectInfo {...detail} onClose={() => setDetail(null)} />}
       <div className={styles.controls}>
