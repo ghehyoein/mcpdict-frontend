@@ -11,7 +11,7 @@ const checksums = {
   "ipa_oral.py.txt": "5eaedf1154acfde74a1cf0c6ba0820b868be846fdd3ae7ffb0dd5d542998d9f9",
   "ipa_request.py.in.txt": "c19e43c5a809776b0cfeafb29756ae14ab8761e6876a7d9a0b459b4ceaee894c",
   "ipa2tract_lite.onnx.bin": "b17609c60934df3872dacf37a4122b8f8f7da0311858d43d1690ef72fb547207",
-  "numpy-2.0.2-cp312-cp312-pyodide_2024_0_wa": "967509805c92151b77665f44f09fce35e66e859dd1cdf3ef8d1e11cb069b7b58",
+  "numpy-2.0.2-cp312-cp312-pyodide_2024_0_wasm32.whl.bin": "967509805c92151b77665f44f09fce35e66e859dd1cdf3ef8d1e11cb069b7b58",
   "ort-wasm-simd-threaded.mjs.bin": "32a41226f3295157304ccc60ef2933f49f3b56b002e2a88caeff0c9c77c2ffba",
   "ort-wasm-simd-threaded.wasm.bin": "d2ea23e8af7a5bd304137beeea82f8affd741d5e0ca9dbda60e2e5ba77ed9393",
   "ort.wasm.min.js": "65e09376df69107e881b5c34d2d37aed333a366b6d941073ec518168e269b87d",
