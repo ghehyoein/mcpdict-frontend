@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Book from "@/components/Book";
 import SearchInput from "@/components/SearchInput";
 import logo from '@/assets/webp/logo.webp';
 import styles from "./index.module.less";
 import { useNavigate } from "react-router";
 import { Divider, Skeleton, Tree } from 'antd';
-import { message } from 'antd';
+import { request } from '../../utils/request';
+import WordPointDetails from '../../components/Filter/WordPointDetails';
 import useStore from '@/store';
 import { JianCheng } from '../../utils/constant';
 import { showDialectInfo } from '../../components/DialectInfo';
@@ -36,7 +37,7 @@ const BookSkeletons = () => {
       {skeleton}
     </CollapsibleContent>
 }
-const Books = () => {
+const Books = ({ children }) => {
   const { store } = useStore()
   const books = (store?.dialectInfos ?? []).map((item) => (
     <div
@@ -57,9 +58,9 @@ const Books = () => {
   ))
   // return isApple() && isSafari()
   return isApple()
-    ? books
+    ? <>{books}{children}</>
     : <CollapsibleContent height={650}>
-      {books}
+      {books}{children}
     </CollapsibleContent>
 }
 
@@ -72,6 +73,33 @@ const Index = (props) => {
   let navigate = useNavigate();
   const { store } = useStore()
   // console.log('store', store)
+  const [tables, setTables] = useState([]);
+  const [selectedTable, setSelectedTable] = useState(null);
+  const [catalogError, setCatalogError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setCatalogError(false);
+    request({ url: '/words/tables' }).then(({ data }) => {
+      if (active) setTables(data);
+    }).catch(() => { if (active) setCatalogError(true); });
+    return () => { active = false; };
+  }, [attempt]);
+
+  const colorFor = table => getBackgroundColorFromItem(
+    store.dialectInfos.find(info => info[JianCheng] === table.point) || table.metadata
+  ) || getBackgroundColorFromItem(table.metadata) || '#666666';
+  const wordCatalog = compact => <section aria-label="词表" style={{ width: '100%' }}>
+    <Divider>词表{tables.length > 0 && `（${tables.length}）`}</Divider>
+    {catalogError && <button type="button" onClick={() => setAttempt(a => a + 1)}>重新加载词表</button>}
+    {tables.map(table => <button key={table.source + '/' + table.point} type="button"
+      aria-label={`${table.point}词表，${table.count} 条`}
+      onClick={() => setSelectedTable(table)}
+      className={compact ? undefined : styles.book_item}
+      style={compact ? { margin: 4, cursor: 'pointer' } : { border: 0, background: 'transparent', padding: 0, cursor: 'pointer' }}>
+      {compact ? `${table.point}（${table.count} 条）` : <Book name={table.point} color={colorFor(table)} />}
+    </button>)}
+  </section>;
   const [openTableDialog, setOpenTableDialog] = useState(false)
 
   /**
@@ -125,7 +153,7 @@ const Index = (props) => {
 
         {/* <DialectTable dataSource={store?.dialectInfos ?? []} /> */}
         {
-          (store?.dialectInfos ?? []).length > 0 ? <Books /> : <BookSkeletons />
+          (store?.dialectInfos ?? []).length > 0 ? <Books>{wordCatalog(false)}</Books> : <BookSkeletons />
         }
       </div>
       <Dialog
@@ -141,7 +169,10 @@ const Index = (props) => {
         }}
       >
         <DialectTable dataSource={store?.dialectInfos ?? []} />
+        {wordCatalog(true)}
       </Dialog>
+      {selectedTable && <WordPointDetails dialectName={selectedTable.point} metadata={selectedTable.metadata}
+        color={colorFor(selectedTable)} onClose={() => setSelectedTable(null)} />}
     </div>
   );
 };
