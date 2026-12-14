@@ -6,6 +6,7 @@ import NoData from '@/components/NoData';
 import { copy, parseSplitStr } from '@/utils';
 import { usePad, useWindowSize, useMobile } from '@/utils/hooks';
 import CharLabel from '../CharLabel';
+import { voice } from '../../../../voice/player';
 import CharPhoneticExplain from '../CharPhoneticExplain';
 import { useNavigate } from 'react-router';
 import { Virtuoso } from 'react-virtuoso';
@@ -298,8 +299,8 @@ const CharList = (props) => {
               <CharPhoneticExplain
                 key={`info_item_${infoIndex}_${subIndex}`}
                 localPageSettingData={localPageSettingData}
-                phonetic={info.phonetic}
-                explain={info.explain}
+                table={charInfo.dialectName}
+                {...info}
                 toneMapConfig={store?.dialectInfos?.find(dialectItem => {
                   return dialectItem[JianCheng] === charInfo.dialectName
                 })?.[ShengDiao]}
@@ -372,6 +373,7 @@ const CharList = (props) => {
                   )
                 }}
                 onClick={() => {
+                  voice.cancel();
                   setSelectedCharItem(charItem)
                   setSelectedCharInfos([
                     {

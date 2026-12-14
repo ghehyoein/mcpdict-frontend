@@ -2,7 +2,7 @@ import React from 'react';
 import { Table } from 'antd';
 import { useEffect, useState } from 'react';
 import CharLabel from '../CharLabel';
-import { parseSplitStr, getBackgroundColorFromItem } from '@/utils';
+import useStore from '@/store';
 import CharPhoneticExplain from '../CharPhoneticExplain';
 import { showDialectInfo } from '@/components/DialectInfo';
 import { getLocalPageSettingData } from '@/pages/Setting';
@@ -10,6 +10,7 @@ import { getLocalPageSettingData } from '@/pages/Setting';
 const CharTable = ({
   searchData = []
 }) => {
+  const dialects = useStore(state => state.store.dialectInfos);
   const [columns, setColumns] = useState([])
   const [tableData, setTableData] = useState([])
   const localPageSettingData = getLocalPageSettingData();
@@ -50,31 +51,18 @@ const CharTable = ({
   }
   const genTableData = (searchData = []) => {
     const newTableData = []
-    searchData.forEach((charItem, charIndex) => {
-      for (const dialectName in charItem.charInfo) {
-        if (Object.prototype.hasOwnProperty.call(charItem.charInfo, dialectName)) {
-          const findItem = newTableData.find(ele => ele.dialectName === dialectName)
-          const infoString = charItem.charInfo[dialectName];
-          const infos = parseSplitStr(infoString, dialectName)
-          const infoJSX = infos.map((info, subIndex) => (
-            <CharPhoneticExplain
-              key={`info_item_${charIndex}_${subIndex}_${charItem.char}`}
-              localPageSettingData={localPageSettingData}
-              phonetic={info.phonetic}
-              explain={info.explain}
-            />
-          ))
-          if (findItem) {
-            findItem[charItem.char] = infoJSX
-          } else {
-            // console.log('infos', infos)
-            const item = {
-              dialectName,
-              [charItem.char]: infoJSX
-            }
-            newTableData.push(item)
-          }
+    searchData.forEach(charItem => {
+      for (const { dialectName, infos } of charItem.charInfo) {
+        let row = newTableData.find(item => item.dialectName === dialectName);
+        if (!row) {
+          row = { dialectName };
+          newTableData.push(row);
         }
+        const tones = dialects.find(item => item.簡稱 === dialectName)?.聲調;
+        row[charItem.char] = infos.map((info, index) => (
+          <CharPhoneticExplain key={index} localPageSettingData={localPageSettingData}
+            table={dialectName} toneMapConfig={tones} {...info} />
+        ));
       }
     })
     setTableData(newTableData)
@@ -85,7 +73,7 @@ const CharTable = ({
     genColumns(searchData)
     genTableData(searchData)
 
-  }, [searchData])
+  }, [searchData, dialects])
 
   console.log('searchData', searchData)
   return <Table

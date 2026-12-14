@@ -142,3 +142,11 @@ npm run build
 
 ## LICENSE
 本项目使用 [MIT](./LICENSE) 开源协议
+
+### 字典模拟发音
+
+仅在字音查询结果及辞典的读音候选中提供。首次点击播放按钮时按需加载同站资源（约 28 MB）。浏览器需要 Web Audio、Web Worker、WebAssembly SIMD 和 DecompressionStream。模型在浏览器里运行，不向语音服务发送查询内容。合成音只用于听辨参考。
+
+- 发布时保留 `dist/ipa/29b5c32/` 的完整内容。服务器按普通静态文件返回 `.bin`，不要额外标记为 gzip 编码。加载需要允许同源 Worker、WASM 和 Worker 内的 blob 模块。
+- 资源已随项目提供。更新模型时用 `python3 scripts/build-ipa.py` 重新生成。该脚本需要 git 和网络，版本与来源见脚本、`public/ipa/29b5c32/LICENSE.txt`。独立合成引擎及其 Worker 采用 GPL-3.0-or-later，相关模型及运行时另见各自声明。
+- 运行 `node tests/voice.test.js` 检查替换播放、缓存与取消行为。

@@ -6,6 +6,7 @@ import badgeStyles from "../../components/AutoFitText/index.module.less";
 import { generateColorOrGradient } from "../../utils";
 import { FenQvEnum } from "../../utils/constant";
 import { request } from "../../utils/request";
+import PlayButton from "./voice/PlayButton";
 import styles from "./index.module.less";
 
 export default function WordResults({ entries, byLanguage, showSpelling, reference }) {
@@ -34,7 +35,9 @@ export default function WordResults({ entries, byLanguage, showSpelling, referen
             {byLanguage && badge}<strong>{head}</strong>{!byLanguage && badge}
             {label && <small>{label}</small>}
           </div>
-          {ipa && <div>{ipa}</div>}
+          {ipa && <div>{ipa}{reference && point && (
+            <PlayButton table={point} ipa={ipa} tones={infos.find(i => i.簡稱 === point)?.聲調} />
+          )}</div>}
           {showSpelling && spelling && <div>{spelling}</div>}
           {note && <div>{note}</div>}
         </li>;

@@ -1,0 +1,27 @@
+.play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  width: 28px;
+  height: 28px;
+  margin: -3px 1px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #4073db;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color .12s, color .12s;
+
+  &:focus-visible { outline: 2px solid currentColor; }
+  &[aria-busy="true"] { background-color: #eaf1ff; }
+  @media (hover: hover) {
+    &:hover { background-color: #eaf1ff; }
+  }
+  &:active, &[data-phase="playing"] {
+    background-color: #4073db;
+    color: white;
+  }
+}

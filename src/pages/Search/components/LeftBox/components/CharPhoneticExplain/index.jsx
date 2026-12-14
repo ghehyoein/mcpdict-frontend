@@ -1,4 +1,5 @@
 import React from 'react'
+import PlayButton from '../../../../voice/PlayButton';
 import styles from './index.module.less'; // 引入 CSS Module 
 import { replaceWithCircled, convertPitchNum2Curve, getRealPhoneticAndToneKey } from '@/utils'
 
@@ -13,7 +14,11 @@ import { replaceWithCircled, convertPitchNum2Curve, getRealPhoneticAndToneKey } 
  * @returns React.ReactElement
  */
 const CharPhoneticExplain = (props) => {
-  let { phonetic, explain, toneMapConfig = {}, localPageSettingData } = props;
+  const { phonetic, explain, toneMapConfig, localPageSettingData, table, originalReading, fieldIndex } = props;
+  // 廣韻 contains transcriptions, descriptions and fanqie alongside columns 5–18 of IPA.
+  const playable = phonetic && table && (table !== '廣韻' || (fieldIndex >= 4 && fieldIndex < 18))
+    && (table !== '東干語' || fieldIndex === 1);
+  const tones = toneMapConfig || {};
   /**
    * 根据音标和设置渲染音标显示
    * @param {string} originPhonetic 
@@ -22,9 +27,9 @@ const CharPhoneticExplain = (props) => {
   function renderPhonetic(originPhonetic = '') {
     const toneType = localPageSettingData.toneType;
     const tonePitchType = localPageSettingData.tonePitchType;
-    let { phonetic, toneKey, tonePitch } = getRealPhoneticAndToneKey(originPhonetic, toneMapConfig)
+    let { phonetic, toneKey, tonePitch } = getRealPhoneticAndToneKey(originPhonetic, tones)
 
-    const toneMap = toneMapConfig[toneKey];
+    const toneMap = tones[toneKey];
     // console.log('phonetic, toneKey', phonetic, toneKey, toneMap)
     if (toneMap) {
       phonetic = phonetic.replace(toneKey, '')
@@ -89,7 +94,11 @@ const CharPhoneticExplain = (props) => {
 
   return <div className={styles.phonetic_explain}>
     {
-      phonetic && <span className={styles.phonetic}>{renderPhonetic(phonetic)}</span>
+      phonetic && <span className={styles.phonetic}>
+        {renderPhonetic(phonetic)}
+        {playable && <PlayButton key={table + phonetic} table={table} tones={tones}
+          ipa={originalReading || phonetic} preferred={originalReading ? phonetic : ''} />}
+      </span>
     }
     {
       explain && <span className={styles.explain}>{renderExplain(explain)}</span>

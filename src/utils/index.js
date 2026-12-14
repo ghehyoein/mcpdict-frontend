@@ -175,6 +175,7 @@ function parseOnomatopoeia(phoneticString, dialectName) {
   return phoneticString
     .split("\t")
     .map((phonetic) => {
+      const originalReading = phonetic;
       let isBold =
         dialectsWithBold.includes(dialectName) && phonetic.includes("*");
       if (isBold) {
@@ -185,6 +186,8 @@ function parseOnomatopoeia(phoneticString, dialectName) {
         return {
           phonetic,
           explain: header,
+          originalReading,
+          fieldIndex: index,
         };
       });
       // .filter(Boolean)

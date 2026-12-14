@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import styles from "./index.module.less";
+import { voice } from "./voice/player";
 import WordResults from "./WordResults";
 import { request } from "../../utils/request";
 import { effectiveVisibility } from "../../utils";
@@ -54,6 +55,15 @@ const Search = (props) => {
   const [searchParams] = useSearchParams();
   const [searchData, setSearchData] = useState([]);
 
+  useEffect(() => {
+    const onVisibility = () => { if (document.hidden) voice.reset(); };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      voice.reset();
+    };
+  }, []);
+
   const requestId = useRef(0);
   const [words, setWords] = useState(null);
   const [page, setPage] = useState(null);
@@ -88,6 +98,7 @@ const Search = (props) => {
    * @param {string} value - 要搜索的值。
    */
   const searchByType = async (value, cursors = [0]) => {
+    voice.cancel();
     const id = ++requestId.current;
     if (cursors.length === 1 && cursors[0] === 0) setPage(null);
     const filterData = getLocalFilterData();
@@ -226,6 +237,7 @@ const Search = (props) => {
       }
       searchByType(q);
     } else {
+      voice.cancel();
       requestId.current++;
       setWords(null);
       setPage(null);
