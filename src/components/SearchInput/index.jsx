@@ -86,7 +86,7 @@ const SearchInput = (props) => {
                 setPopoverOpen(false);
               }, 240)
             }}
-            placeholder={filter.queryType === "cidian" ? (filter.dictionaryField && filter.dictionaryField !== "詞表" ? "请输入辞典查询内容" : "请输入词语、读音、拼音或解释") : "请搜索，单次最多十个汉字"}
+            placeholder={filter.queryType === "reference" ? "请输入辞典查询内容" : filter.queryType === "words" ? "请输入词语、读音、拼音或解释" : "请搜索，单次最多十个汉字"}
             size="large"
             value={value}
             className={styles.input}

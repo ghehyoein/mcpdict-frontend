@@ -48,6 +48,10 @@ export const getLocalFilterData = () => {
       }
     }
 
+    if (filterData.queryType === "cidian") {
+      filterData.queryType = !filterData.dictionaryField || filterData.dictionaryField === "詞表" ? "words" : "reference";
+    }
+    if (filterData.dictionaryField === "詞表") delete filterData.dictionaryField;
     return filterData;
   } catch (error) {
     console.error("获取筛选本地存储值失败：", error);
@@ -82,7 +86,8 @@ const queryTypes = [
   { label: "汉字", value: "hanzi", Icon: HanZiSVG },
   { label: "读音", value: "duyin", Icon: DuYinSVG },
   { label: "注释", value: "zhushi", Icon: ZhuShiSVG },
-  { label: "辞典", value: "cidian", Icon: CiDianSVG },
+  { label: "词表", value: "words", Icon: CiDianSVG },
+  { label: "辞典", value: "reference", Icon: CiDianSVG },
 ];
 
 export function Filter({
@@ -239,12 +244,10 @@ export function Filter({
           onChange={(e) => { setOpen(false); onChange({ ...value, queryType: e.target.value }); }}
         />
       )}
-      {!hiddenQueryType && value.queryType === "cidian" ? (
-        <>
-          <DictionaryField value={value} onChange={next => { setOpen(false); onChange(next); }} names={store.dialectNames} />
-          {(!value.dictionaryField || value.dictionaryField === "詞表") &&
-            <WordOptions {...{ value, onChange, open, setOpen, onSearch, store }} />}
-        </>
+      {!hiddenQueryType && value.queryType === "words" ? (
+        <WordOptions {...{ value, onChange, open, setOpen, onSearch, store }} />
+      ) : !hiddenQueryType && value.queryType === "reference" ? (
+        <DictionaryField value={value} onChange={next => { setOpen(false); onChange(next); }} names={store.dialectNames} />
       ) : <>
       <Radio.Group
         aria-label="选择模式"

@@ -91,7 +91,7 @@ const Search = (props) => {
     const id = ++requestId.current;
     if (cursors.length === 1 && cursors[0] === 0) setPage(null);
     const filterData = getLocalFilterData();
-    if (!value && filterData.queryType !== "cidian") {
+    if (!value && filterData.queryType !== "words") {
       setWords(null);
       setSearchData([]);
       return;
@@ -100,11 +100,11 @@ const Search = (props) => {
     setLoading(true);
     NProgress.start();
 
-    if (filterData.queryType === "cidian") {
+    if (["words", "reference"].includes(filterData.queryType)) {
       try {
-        if (filterData.dictionaryField && filterData.dictionaryField !== "詞表") {
+        if (filterData.queryType === "reference") {
           const { data } = await request({ url: "/words/reference", method: "POST", data: {
-            text: value || "", field: filterData.dictionaryField, point: filterData.readingPoint, offset: cursors.at(-1),
+            text: value || "", field: filterData.dictionaryField || "全部辭典", point: filterData.readingPoint, offset: cursors.at(-1),
           } });
           if (id === requestId.current) {
             setWords({ entries: data.entries, reference: true });
@@ -213,9 +213,10 @@ const Search = (props) => {
     const q = searchParams.get("q");
     // await waitLoadDialectInfos();
     NProgress.start();
-    if (q || getLocalFilterData().queryType === "cidian") {
+    const { queryType } = getLocalFilterData();
+    if (q || queryType === "words") {
       if (
-        getLocalFilterData().queryType !== "cidian" && (
+        !["words", "reference"].includes(queryType) && (
         !store.dialectInfos ||
         !Array.isArray(store.dialectInfos) ||
         store.dialectInfos.length === 0)

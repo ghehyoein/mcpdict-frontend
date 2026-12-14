@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from "react";
-import { Empty, Input, Modal } from "antd";
+import { Empty, Input } from "antd";
 import { DownOutlined, RightOutlined } from "@ant-design/icons";
 import { sify } from "chinese-conv";
 import { generateColorOrGradient } from "../../utils";
@@ -19,6 +19,7 @@ import {
 } from "../../utils/constant";
 import { getLocalPageSettingData } from "../../utils/pageSettings";
 import useStore from "@/store";
+import WordPointDetails from "./WordPointDetails";
 import { DialectInfo } from "../DialectInfo";
 import { pointVisible, editors, transitions } from "./visibility";
 import styles from "./LanguagePicker.module.less";
@@ -432,9 +433,8 @@ export default function LanguagePicker({
           description="没有匹配的语言点"
         />
       )}
-      {detail && store.wordPoints && <Modal open title={detail.dialectName} footer={null} onCancel={() => setDetail(null)}>
-        {store.wordPoints.get(detail.dialectName)?.archives.map(a => <p key={a.source}>{a.source} · {a.count} 条 {a.credit && String(a.credit)}</p>)}
-      </Modal>}
+      {detail && store.wordPoints && <WordPointDetails {...detail} metadata={store.wordPoints.get(detail.dialectName)}
+        onClose={() => setDetail(null)} />}
       {detail && !store.wordPoints && <DialectInfo {...detail} onClose={() => setDetail(null)} />}
       <div className={styles.controls}>
         {multi && (
