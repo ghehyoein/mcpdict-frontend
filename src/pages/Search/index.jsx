@@ -56,9 +56,16 @@ const Search = (props) => {
   const [searchData, setSearchData] = useState([]);
 
   useEffect(() => {
-    const onVisibility = () => { if (document.hidden) voice.reset(); };
+    const warm = () => {
+      if (!document.hidden && !navigator.connection?.saveData) {
+        try { voice.prepare(); } catch { /* Retry when the user requests playback. */ }
+      }
+    };
+    const timer = window.setTimeout(warm, 300);
+    const onVisibility = () => { if (document.hidden) voice.cancel(); else warm(); };
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
+      clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisibility);
       voice.reset();
     };
