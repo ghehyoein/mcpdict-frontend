@@ -54,24 +54,63 @@ export class DictionaryVoice {
         return;
       }
       notify(this.ready ? 'synthesizing' : 'loading');
-      if (!this.worker) {
-        const worker = new Worker('/ipa/29b5c32/worker.js?cache=1');
-        this.worker = worker;
-        this.timeout(180000);
-        worker.onerror = () => { if (worker === this.worker) this.fail(); };
-        worker.onmessage = ({ data }) => {
-          if (worker === this.worker) this.receive(data);
-        };
+      if (globalThis.caches) {
+        this.restore(job);
+      } else {
+        this.prepare();
+        this.drain();
       }
-      this.drain();
     } catch {
       this.fail();
     }
   }
 
+  prepare() {
+    if (!this.worker) {
+      const worker = new Worker('/ipa/29b5c32/worker.js?cache=2');
+      this.worker = worker;
+      this.timeout(180000);
+      worker.onerror = () => { if (worker === this.worker) this.fail(); };
+      worker.onmessage = ({ data }) => {
+        if (worker === this.worker) this.receive(data);
+      };
+    }
+  }
+
+  async diskKey(job) {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(job.key));
+    return '/ipa/generated/29b5c32/' + Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, '0')).join('');
+  }
+
+  async restore(job) {
+    job.checking = true;
+    try {
+      const key = await this.diskKey(job);
+      const cache = await caches.open('mcpdict-wav-29b5c32');
+      const hit = await cache.match(key);
+      if (hit && this.active === job) {
+        const audio = await this.context.decodeAudioData(await hit.arrayBuffer());
+        if (this.active === job) this.start(job, audio);
+        return;
+      }
+    } catch { /* Synthesize normally when browser storage is unavailable. */ }
+    if (this.active !== job) return;
+    job.checking = false;
+    try { this.prepare(); this.drain(); } catch { this.fail(); }
+  }
+
+  async save(job, wav) {
+    try {
+      const cache = await caches.open('mcpdict-wav-29b5c32');
+      await cache.put(await this.diskKey(job), new Response(wav));
+      const keys = await cache.keys();
+      for (const expired of keys.slice(0, Math.max(0, keys.length - 128))) await cache.delete(expired);
+    } catch { /* A full or disabled disk cache must not interrupt playback. */ }
+  }
+
   drain() {
     const job = this.active;
-    if (!this.ready || this.current || !job || this.source) return;
+    if (!this.ready || this.current || !job || job.checking || this.source) return;
     this.current = job;
     job.notify('synthesizing');
     this.timeout(25000);
@@ -83,7 +122,7 @@ export class DictionaryVoice {
     if (data.fatal) return this.fail();
     if (data.ready) {
       this.ready = true;
-      this.timeout(90000);
+      this.timeout(300000);
       this.drain();
       return;
     }
@@ -91,11 +130,15 @@ export class DictionaryVoice {
     if (!job || job.id !== data.id) return;
     let buffer;
     try {
-      if (data.wav?.length > 44) buffer = await this.context.decodeAudioData(data.wav.buffer);
+      if (data.wav?.length > 44) {
+        const bytes = data.wav.buffer;
+        buffer = await this.context.decodeAudioData(bytes.slice(0));
+        if (globalThis.caches) void this.save(job, bytes);
+      }
     } catch { /* Treat invalid output like an unsupported reading. */ }
     if (this.current !== job) return;
     this.current = null;
-    this.timeout(90000);
+    this.timeout(300000);
     if (buffer) {
       if (this.cache.size >= 16) this.cache.delete(this.cache.keys().next().value);
       this.cache.set(job.key, buffer);
@@ -110,7 +153,7 @@ export class DictionaryVoice {
   }
 
   start(job, buffer) {
-    if (!this.current) this.timeout(90000);
+    if (!this.current) this.timeout(300000);
     try {
       const source = this.context.createBufferSource();
       source.buffer = buffer;
