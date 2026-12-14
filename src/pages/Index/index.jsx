@@ -183,7 +183,7 @@ const Index = (props) => {
         <DialectTable dataSource={store?.dialectInfos ?? []} />
         {wordCatalog(true)}
       </Dialog>
-      {selectedTable && <WordPointDetails dialectName={selectedTable.point} metadata={selectedTable.metadata}
+      {selectedTable && <WordPointDetails dialectName={selectedTable.point} metadata={selectedTable.metadata} count={selectedTable.count}
         color={colorFor(selectedTable)} onClose={() => setSelectedTable(null)} />}
     </div>
   );
