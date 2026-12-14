@@ -40,7 +40,7 @@ export default function WordResults({ entries, byLanguage, showSpelling, referen
         </li>;
       })}
     </ul>
-    {selected && <WordPointDetails dialectName={selected} metadata={details(selected)}
+    {selected && <WordPointDetails dialectName={selected} metadata={details(selected)} count={tables.find(table => table.point === selected)?.count}
       color={color(selected)} onClose={() => setSelected(null)} />}
   </>;
 }
