@@ -55,9 +55,9 @@ export class DictionaryVoice {
       }
       notify(this.ready ? 'synthesizing' : 'loading');
       if (!this.worker) {
-        const worker = new Worker('/ipa/29b5c32/worker.js');
+        const worker = new Worker('/ipa/29b5c32/worker.js?cache=1');
         this.worker = worker;
-        this.timeout(90000);
+        this.timeout(180000);
         worker.onerror = () => { if (worker === this.worker) this.fail(); };
         worker.onmessage = ({ data }) => {
           if (worker === this.worker) this.receive(data);
@@ -79,6 +79,7 @@ export class DictionaryVoice {
   }
 
   async receive(data) {
+    if (data.loadingProgress && !this.ready) { this.timeout(180000); return; }
     if (data.fatal) return this.fail();
     if (data.ready) {
       this.ready = true;
